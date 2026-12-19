@@ -6,7 +6,7 @@
 
 ## Требования и установка
 
-Нужны PHP **8.5+** и Composer. HTTP-объекты основаны на PSR-7/17; реализацией по умолчанию служит `nyholm/psr7`. Для тестов приложения используется PHPUnit. Node.js не нужен пользователю PHP-фреймворка.
+Нужны PHP **8.5+** и Composer. HTTP-объекты основаны на PSR-7/17; реализацией по умолчанию служит `nyholm/psr7`. Для тестов приложения используется Testo. Node.js не нужен пользователю PHP-фреймворка.
 
 Пакет называется `php-hono/php-hono`; внешняя публикация пока не выполнялась. Из checkout репозитория выполните:
 
@@ -30,7 +30,7 @@ php -S 127.0.0.1:8080 -t examples/public examples/public/index.php
 }
 ```
 
-В каталоге приложения запустите `composer install`. Указанная path-version нужна локальному Composer и не означает опубликованный release. Runtime dependencies включают Nyholm и PSR interfaces; Mago/PHPUnit/PHPStan являются dev tools самого фреймворка.
+В каталоге приложения запустите `composer install`. Указанная path-version нужна локальному Composer и не означает опубликованный release. Runtime dependencies включают Nyholm и PSR interfaces; Mago/Testo/PHPStan являются dev tools самого фреймворка.
 
 ## Структура небольшого приложения
 

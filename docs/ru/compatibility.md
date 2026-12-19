@@ -10,7 +10,7 @@
 
 ## Что проверяется сравнением с Hono
 
-[Генератор fixtures](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.ru.md) выполняет настоящие исходники закреплённого Hono в Node. В репозитории сохранены 19 сценариев и 34 HTTP-запроса с upstream status, headers, body и trace. PHPUnit читает их без Node и сети. Повторная генерация детерминирована; генератор проверяет commit, версию и отсутствие локальных изменений исходников.
+[Генератор fixtures](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.ru.md) выполняет настоящие исходники закреплённого Hono в Node. В репозитории сохранены 19 сценариев и 34 HTTP-запроса с upstream status, headers, body и trace. Testo читает их без Node и сети. Повторная генерация детерминирована; генератор проверяет commit, версию и отсутствие локальных изменений исходников.
 
 Корпус покрывает порядок маршрутов, middleware onion, optional/wildcard/segment regex, параметры и percent decoding, HEAD/404, ранний ответ, замену Response, обработку ошибок, query/JSON/form и изоляцию запросов. Header names и их порядок нормализуются; для Content-Type допускается разница в пробеле после `;`. JSON сравнивается структурно с сохранением различия object/array. Остальные body bytes и порядок trace сохраняются.
 

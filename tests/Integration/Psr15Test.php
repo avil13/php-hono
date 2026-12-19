@@ -11,16 +11,18 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PhpHono\Context;
 use PhpHono\Hono;
 use PhpHono\Middleware\Psr15;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use stdClass;
+use Testo\Assert;
+use Testo\Test;
 use Throwable;
 
-final class Psr15Test extends TestCase
+#[Test]
+final class Psr15Test
 {
     public function testRealPackagesOnSuccessNotFoundErrorAndHead(): void
     {
@@ -39,18 +41,14 @@ final class Psr15Test extends TestCase
         ] as [$path, $method, $status]) {
             $response = $app->request($path, ['method' => $method]);
             $uuid = $response->getHeaderLine('X-Uuid');
-            self::assertSame($status, $response->getStatusCode());
-            self::assertMatchesRegularExpression(
+            Assert::same($response->getStatusCode(), $status);
+            Assert::string($uuid)->matchesRegex(
                 '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D',
-                $uuid,
             );
-            self::assertNotSame($previous, $uuid);
-            self::assertMatchesRegularExpression(
-                '/^[0-9]+\.[0-9]{3}ms$/D',
-                $response->getHeaderLine('X-Response-Time'),
-            );
+            Assert::notSame($uuid, $previous);
+            Assert::string($response->getHeaderLine('X-Response-Time'))->matchesRegex('/^[0-9]+\.[0-9]{3}ms$/D');
             if ($path === '/') {
-                self::assertSame($method === 'HEAD' ? '' : $uuid, (string) $response->getBody());
+                Assert::same((string) $response->getBody(), $method === 'HEAD' ? '' : $uuid);
             }
             $previous = $uuid;
         }
@@ -60,10 +58,10 @@ final class Psr15Test extends TestCase
     {
         $app = new Hono();
         $app->use('*', static function (Context $c, callable $next): void {
-            self::assertSame('original', $c->req->text());
+            Assert::same($c->req->text(), 'original');
             $next();
-            self::assertNull($c->req->raw()->getAttribute('identity'));
-            self::assertSame('alice', $c->get('mapped-identity'));
+            Assert::null($c->req->raw()->getAttribute('identity'));
+            Assert::same($c->get('mapped-identity'), 'alice');
         });
         $app->use(
             '*',
@@ -71,28 +69,28 @@ final class Psr15Test extends TestCase
                 ServerRequestInterface $request,
                 RequestHandlerInterface $handler,
             ): ResponseInterface {
-                self::assertSame('original', $request->getBody()->getContents());
+                Assert::same($request->getBody()->getContents(), 'original');
                 $response = $handler->handle($request->withAttribute('identity', 'alice'));
                 return $response->withoutHeader('Set-Cookie')->withoutHeader('X-Remove')->withHeader('X-Psr', 'yes');
             })),
         );
         $app->post('/', static function (Context $c): ResponseInterface {
             $c->set('mapped-identity', $c->req->raw()->getAttribute('identity'));
-            self::assertSame('original', $c->req->text());
+            Assert::same($c->req->text(), 'original');
             return $c->text('ok', 200, ['Set-Cookie' => ['secret=1'], 'X-Remove' => 'yes']);
         });
         $response = $app->request('/', ['method' => 'POST', 'body' => 'original']);
-        self::assertSame(200, $response->getStatusCode());
-        self::assertFalse($response->hasHeader('Set-Cookie'));
-        self::assertFalse($response->hasHeader('X-Remove'));
-        self::assertSame('yes', $response->getHeaderLine('X-Psr'));
+        Assert::same($response->getStatusCode(), 200);
+        Assert::false($response->hasHeader('Set-Cookie'));
+        Assert::false($response->hasHeader('X-Remove'));
+        Assert::same($response->getHeaderLine('X-Psr'), 'yes');
     }
 
     public function testReplacementBodyInvalidatesJsonAndEnforcesLimit(): void
     {
         $app = new Hono(maxBodySize: 32);
         $app->use('*', static function (Context $c, callable $next): void {
-            self::assertInstanceOf(stdClass::class, $c->req->json());
+            Assert::instanceOf($c->req->json(), stdClass::class);
             $next();
         });
         $app->use(
@@ -106,9 +104,9 @@ final class Psr15Test extends TestCase
             })),
         );
         $app->post('/', static fn(Context $c): ResponseInterface => $c->json($c->req->json()));
-        self::assertSame(
-            '{"new":true}',
+        Assert::same(
             (string) $app->request('/', ['method' => 'POST', 'body' => '{"old":true}'])->getBody(),
+            '{"new":true}',
         );
 
         $limited = new Hono(maxBodySize: 3);
@@ -120,7 +118,7 @@ final class Psr15Test extends TestCase
             ): ResponseInterface => $h->handle($r->withBody(new Psr17Factory()->createStream('long'))))),
         );
         $limited->post('/', static fn(Context $c): ResponseInterface => $c->text('not reached'));
-        self::assertSame(413, $limited->request('/', ['method' => 'POST'])->getStatusCode());
+        Assert::same($limited->request('/', ['method' => 'POST'])->getStatusCode(), 413);
     }
 
     public function testShortCircuitAndDoubleHandleAndRewrite(): void
@@ -131,9 +129,9 @@ final class Psr15Test extends TestCase
             Psr15::wrap(self::middleware(static fn(): ResponseInterface => new Psr17Factory()->createResponse(401))),
         );
         $app->get('/', static function (): never {
-            self::fail('Short circuit must not invoke endpoint');
+            Assert::fail('Short circuit must not invoke endpoint');
         });
-        self::assertSame(401, $app->request('/')->getStatusCode());
+        Assert::same($app->request('/')->getStatusCode(), 401);
 
         foreach (['repeat', 'rewrite'] as $mode) {
             $invalid = new Hono();
@@ -151,7 +149,7 @@ final class Psr15Test extends TestCase
                 })),
             );
             $invalid->get('/', static fn(Context $c): ResponseInterface => $c->text('ok'));
-            self::assertSame(500, $invalid->request('/')->getStatusCode());
+            Assert::same($invalid->request('/')->getStatusCode(), 500);
         }
     }
 
@@ -167,7 +165,7 @@ final class Psr15Test extends TestCase
                 try {
                     return $h->handle($r)->withHeader('X-After', 'yes');
                 } catch (Throwable) {
-                    self::fail('Endpoint error must already be handled by Hono');
+                    Assert::fail('Endpoint error must already be handled by Hono');
                 }
             })),
         );
@@ -175,8 +173,8 @@ final class Psr15Test extends TestCase
             throw new RuntimeException('secret');
         });
         $response = $app->request('/');
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('yes', $response->getHeaderLine('X-After'));
+        Assert::same($response->getStatusCode(), 500);
+        Assert::same($response->getHeaderLine('X-After'), 'yes');
     }
 
     public function testExternalPsrMiddlewareMayRewriteBeforeRouting(): void
@@ -188,7 +186,7 @@ final class Psr15Test extends TestCase
             ServerRequestInterface $r,
             RequestHandlerInterface $h,
         ): ResponseInterface => $h->handle($r->withMethod('POST')->withUri($r->getUri()->withPath('/target'))));
-        self::assertSame('rewritten', (string) $middleware->process($request, $app)->getBody());
+        Assert::same((string) $middleware->process($request, $app)->getBody(), 'rewritten');
     }
 
     /** @param callable(ServerRequestInterface, RequestHandlerInterface): ResponseInterface $callback */

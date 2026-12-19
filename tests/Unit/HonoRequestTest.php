@@ -11,16 +11,19 @@ use Nyholm\Psr7\Stream;
 use PhpHono\HonoRequest;
 use PhpHono\HttpException;
 use PhpHono\Internal\BodyStore;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use stdClass;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Expect;
+use Testo\Test;
 
 /**
  * Each public request read helper and forwarded-view contract has an independent case.
  *
  * @mago-expect lint:too-many-methods
  */
-final class HonoRequestTest extends TestCase
+#[Test]
+final class HonoRequestTest
 {
     public function testQueriesPreserveRepeatedNamesEmptyValuesAndLiteralKeys(): void
     {
@@ -29,22 +32,22 @@ final class HonoRequestTest extends TestCase
             'http://localhost/search?tag=php&tag=http&q=&flag&user.name=Ann&user+name=Ada&tag%5B%5D=x&=empty-name',
         ));
 
-        self::assertSame('php', $request->query('tag'));
-        self::assertSame(['php', 'http'], $request->queries('tag'));
-        self::assertSame('', $request->query('q'));
-        self::assertSame('', $request->query('flag'));
-        self::assertNull($request->query('missing'));
-        self::assertSame('Ann', $request->query('user.name'));
-        self::assertSame('Ada', $request->query('user name'));
-        self::assertSame('x', $request->query('tag[]'));
-        self::assertSame('empty-name', $request->query(''));
+        Assert::same($request->query('tag'), 'php');
+        Assert::same($request->queries('tag'), ['php', 'http']);
+        Assert::same($request->query('q'), '');
+        Assert::same($request->query('flag'), '');
+        Assert::null($request->query('missing'));
+        Assert::same($request->query('user.name'), 'Ann');
+        Assert::same($request->query('user name'), 'Ada');
+        Assert::same($request->query('tag[]'), 'x');
+        Assert::same($request->query(''), 'empty-name');
     }
 
     #[DataProvider('invalidTargets')]
     public function testMalformedTargetIsRejectedBeforeReadingQuery(string $target): void
     {
         $raw = new ServerRequest('GET', 'http://localhost/')->withRequestTarget($target);
-        $this->expectException(HttpException::class);
+        Expect::exception(HttpException::class);
         new HonoRequest($raw);
     }
 
@@ -60,21 +63,21 @@ final class HonoRequestTest extends TestCase
     public function testPathAndAlreadyDecodedParametersAreNotDecodedAgain(): void
     {
         $request = new HonoRequest(new ServerRequest('GET', 'http://localhost/files/a%2Fb'), ['id' => 'a/b']);
-        self::assertSame('/files/a%2Fb', $request->path());
-        self::assertSame('a/b', $request->param('id'));
+        Assert::same($request->path(), '/files/a%2Fb');
+        Assert::same($request->param('id'), 'a/b');
         $request->setParams(['id' => '%2F']);
-        self::assertSame('%2F', $request->param('id'));
-        self::assertNull($request->param('other'));
+        Assert::same($request->param('id'), '%2F');
+        Assert::null($request->param('other'));
     }
 
     public function testHeaderLookupIsCaseInsensitiveAndPreservesEmptyHeader(): void
     {
         $request = new HonoRequest(new ServerRequest('HEAD', '/', ['X-Test' => ['one', 'two'], 'X-Empty' => '']));
-        self::assertSame('HEAD', $request->method());
-        self::assertSame('one, two', $request->header('x-test'));
-        self::assertSame('', $request->header('X-Empty'));
-        self::assertNull($request->header('Missing'));
-        self::assertSame(['x-test' => 'one, two', 'x-empty' => ''], $request->header());
+        Assert::same($request->method(), 'HEAD');
+        Assert::same($request->header('x-test'), 'one, two');
+        Assert::same($request->header('X-Empty'), '');
+        Assert::null($request->header('Missing'));
+        Assert::same($request->header(), ['x-test' => 'one, two', 'x-empty' => '']);
     }
 
     public function testNonSeekableJsonAndBridgeReplayShareBodyBytes(): void
@@ -83,16 +86,16 @@ final class HonoRequestTest extends TestCase
         $raw = new ServerRequest('POST', '/')->withBody(BodyStoreTest::nonSeekable($body));
         $request = new HonoRequest($raw);
         $data = $request->json();
-        self::assertInstanceOf(stdClass::class, $data);
-        self::assertSame('Ada', $data->name);
-        self::assertSame(PHP_INT_MAX . '0', $data->big);
+        Assert::instanceOf($data, stdClass::class);
+        Assert::same($data->name, 'Ada');
+        Assert::same($data->big, PHP_INT_MAX . '0');
 
         $prepared = $raw->withBody($request->bodyStore()->replay());
-        self::assertSame('{"name"', $prepared->getBody()->read(7));
+        Assert::same($prepared->getBody()->read(7), '{"name"');
         $forwarded = $request->withRaw($prepared->withAttribute('identity', 42));
-        self::assertSame($body, $forwarded->text());
-        self::assertSame(42, $forwarded->raw()->getAttribute('identity'));
-        self::assertSame($data, $forwarded->json());
+        Assert::same($forwarded->text(), $body);
+        Assert::same($forwarded->raw()->getAttribute('identity'), 42);
+        Assert::same($forwarded->json(), $data);
     }
 
     public function testInvalidJsonProduces400(): void
@@ -101,9 +104,9 @@ final class HonoRequestTest extends TestCase
 
         try {
             $request->json();
-            self::fail('Malformed JSON was accepted');
+            Assert::fail('Malformed JSON was accepted');
         } catch (HttpException $exception) {
-            self::assertSame(400, $exception->status);
+            Assert::same($exception->status, 400);
         }
     }
 
@@ -118,25 +121,22 @@ final class HonoRequestTest extends TestCase
             ),
         );
 
-        self::assertSame(
-            [
-                'tag' => 'http',
-                'list[]' => ['a', 'b'],
-                'single' => 'x',
-                'user.name' => 'Ada Lovelace',
-            ],
-            $request->parseBody(),
-        );
-        self::assertSame(['php', 'http'], $request->parseBody(true)['tag']);
-        self::assertSame('x', $request->parseBody(true)['single']);
+        Assert::same($request->parseBody(), [
+            'tag' => 'http',
+            'list[]' => ['a', 'b'],
+            'single' => 'x',
+            'user.name' => 'Ada Lovelace',
+        ]);
+        Assert::same($request->parseBody(true)['tag'], ['php', 'http']);
+        Assert::same($request->parseBody(true)['single'], 'x');
     }
 
     public function testMultipartNeedsExplicitParserMarkerEvenWhenEmpty(): void
     {
         $raw = new ServerRequest('POST', '/', ['Content-Type' => 'multipart/form-data; boundary=test']);
         $request = new HonoRequest($raw->withAttribute('php_hono.multipart_parsed', true));
-        self::assertSame([], $request->parseBody());
-        $this->expectException(HttpException::class);
+        Assert::same($request->parseBody(), []);
+        Expect::exception(HttpException::class);
         new HonoRequest($raw)->parseBody();
     }
 
@@ -147,8 +147,8 @@ final class HonoRequestTest extends TestCase
             'php_hono.multipart_parsed',
             true,
         ));
-        self::assertSame(['name' => 'Ada'], $request->parseBody());
-        $this->expectException(InvalidArgumentException::class);
+        Assert::same($request->parseBody(), ['name' => 'Ada']);
+        Expect::exception(InvalidArgumentException::class);
         $request->parseBody(true);
     }
 
@@ -160,11 +160,11 @@ final class HonoRequestTest extends TestCase
         $original = $request->json();
         $modified = $request->withRaw($raw->withBody(Stream::create('{"name":"Grace"}')));
         $replacement = $modified->json();
-        self::assertInstanceOf(stdClass::class, $replacement);
-        self::assertSame('Grace', $replacement->name);
-        self::assertSame($original, $request->json());
-        self::assertSame(['name' => 'Ada'], $request->valid('json'));
-        $this->expectException(LogicException::class);
+        Assert::instanceOf($replacement, stdClass::class);
+        Assert::same($replacement->name, 'Grace');
+        Assert::same($request->json(), $original);
+        Assert::same($request->valid('json'), ['name' => 'Ada']);
+        Expect::exception(LogicException::class);
         $modified->valid('json');
     }
 
@@ -172,23 +172,23 @@ final class HonoRequestTest extends TestCase
     {
         $raw = new ServerRequest('POST', '/', ['Content-Type' => 'application/x-www-form-urlencoded'], 'name=Ada');
         $request = new HonoRequest($raw);
-        self::assertSame(['name' => 'Ada'], $request->parseBody());
+        Assert::same($request->parseBody(), ['name' => 'Ada']);
         $modified = $request->withRaw(
             $raw
                 ->withHeader('Content-Type', 'multipart/form-data')
                 ->withParsedBody(['name' => 'Grace'])
                 ->withAttribute('php_hono.multipart_parsed', true),
         );
-        self::assertSame(['name' => 'Grace'], $modified->parseBody());
+        Assert::same($modified->parseBody(), ['name' => 'Grace']);
     }
 
     public function testReplacementBodyInheritsLoweredLimit(): void
     {
         $raw = new ServerRequest('POST', '/', [], '123');
         $request = new HonoRequest($raw, bodyStore: new BodyStore($raw->getBody(), 100));
-        self::assertSame('123', $request->bodyStore()->bytes(4));
+        Assert::same($request->bodyStore()->bytes(4), '123');
         $modified = $request->withRaw($raw->withBody(Stream::create('12345')));
-        $this->expectException(HttpException::class);
+        Expect::exception(HttpException::class);
         $modified->text();
     }
 
@@ -196,8 +196,8 @@ final class HonoRequestTest extends TestCase
     {
         $request = new HonoRequest(new ServerRequest('GET', '/'));
         $request->setValidated('json', null);
-        self::assertNull($request->valid('json'));
-        $this->expectException(LogicException::class);
+        Assert::null($request->valid('json'));
+        Expect::exception(LogicException::class);
         $request->valid('form');
     }
 
@@ -212,14 +212,14 @@ final class HonoRequestTest extends TestCase
             'Content-Type',
             'text/plain',
         ));
-        self::assertSame('old', $forwarded->valid('param'));
+        Assert::same($forwarded->valid('param'), 'old');
         foreach (['header', 'cookie', 'json', 'form'] as $target) {
-            self::assertSame('old', $request->valid($target));
+            Assert::same($request->valid($target), 'old');
             try {
                 $forwarded->valid($target);
-                self::fail('Forwarded data must be validated again.');
+                Assert::fail('Forwarded data must be validated again.');
             } catch (LogicException $error) {
-                self::assertStringContainsString($target, $error->getMessage());
+                Assert::string($error->getMessage())->contains($target);
             }
         }
     }

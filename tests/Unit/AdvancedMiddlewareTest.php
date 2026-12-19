@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PhpHono\Tests\Unit;
 
+use JMac\Testing\Double;
 use Nyholm\Psr7\Stream;
 use PhpHono\Context;
 use PhpHono\Hono;
@@ -16,18 +17,20 @@ use PhpHono\Middleware\Csrf;
 use PhpHono\Middleware\ETag;
 use PhpHono\Middleware\MethodNotAllowed;
 use PhpHono\Middleware\TrailingSlash;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Test;
 
 /**
  * Related middleware cases share setup while keeping their HTTP assertions independent.
  * @mago-expect lint:too-many-methods
  */
-final class AdvancedMiddlewareTest extends TestCase
+#[Test]
+final class AdvancedMiddlewareTest
 {
     public function testBasicAuthParsesCredentialsAndShortCircuitsFailures(): void
     {
@@ -45,14 +48,14 @@ final class AdvancedMiddlewareTest extends TestCase
             'Basic ' . base64_encode('admin:wrong'),
         ] as $authorization) {
             $response = $app->request('/', ['headers' => ['Authorization' => $authorization]]);
-            self::assertSame(401, $response->getStatusCode());
-            self::assertSame('Basic realm="Members", charset="UTF-8"', $response->getHeaderLine('WWW-Authenticate'));
-            self::assertSame('Unauthorized', (string) $response->getBody());
+            Assert::same($response->getStatusCode(), 401);
+            Assert::same($response->getHeaderLine('WWW-Authenticate'), 'Basic realm="Members", charset="UTF-8"');
+            Assert::same((string) $response->getBody(), 'Unauthorized');
         }
-        self::assertSame(0, $calls);
+        Assert::same($calls, 0);
         $response = $app->request('/', ['headers' => ['Authorization' => 'basic ' . base64_encode('admin:pass:word')]]);
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame(1, $calls);
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same($calls, 1);
     }
 
     public function testBearerAuthDoesNotRunEndpointForMalformedOrInvalidTokens(): void
@@ -61,14 +64,11 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->use('*', BearerAuth::token('a-token_~+/=='));
         $app->get('/', static fn(Context $context): ResponseInterface => $context->text('accepted'));
         foreach (['', 'Bearer bad token', 'Bearer wrong', 'Basic a-token_~+/=='] as $authorization) {
-            self::assertSame(
-                401,
-                $app->request('/', ['headers' => ['Authorization' => $authorization]])->getStatusCode(),
-            );
+            Assert::same($app->request('/', ['headers' => ['Authorization' => $authorization]])->getStatusCode(), 401);
         }
-        self::assertSame(
-            200,
+        Assert::same(
             $app->request('/', ['headers' => ['Authorization' => 'Bearer a-token_~+/==']])->getStatusCode(),
+            200,
         );
     }
 
@@ -80,8 +80,8 @@ final class AdvancedMiddlewareTest extends TestCase
         }));
         $app->get('/', static fn(Context $context): ResponseInterface => $context->text('never'));
         $response = $app->request('/', ['headers' => ['Authorization' => 'Bearer private-token']]);
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('Internal Server Error', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 500);
+        Assert::same((string) $response->getBody(), 'Internal Server Error');
     }
 
     /** @return iterable<string, array{string, array<string, string>, int}> */
@@ -125,7 +125,7 @@ final class AdvancedMiddlewareTest extends TestCase
         $app = new Hono();
         $app->use('*', new Csrf());
         $app->all('/', static fn(Context $context): ResponseInterface => $context->text('accepted'));
-        self::assertSame($status, $app->request('/', ['method' => $method, 'headers' => $headers])->getStatusCode());
+        Assert::same($app->request('/', ['method' => $method, 'headers' => $headers])->getStatusCode(), $status);
     }
 
     public function testCsrfExplicitOriginAllowList(): void
@@ -133,16 +133,16 @@ final class AdvancedMiddlewareTest extends TestCase
         $app = new Hono();
         $app->use('*', new Csrf(['https://trusted.test'], []));
         $app->post('/', static fn(Context $context): ResponseInterface => $context->text('accepted'));
-        self::assertSame(
-            200,
+        Assert::same(
             $app->request('/', [
                 'method' => 'POST',
                 'headers' => ['Origin' => 'https://trusted.test:443'],
             ])->getStatusCode(),
+            200,
         );
-        self::assertSame(
-            403,
+        Assert::same(
             $app->request('/', ['method' => 'POST', 'headers' => ['Origin' => 'http://localhost']])->getStatusCode(),
+            403,
         );
     }
 
@@ -156,14 +156,14 @@ final class AdvancedMiddlewareTest extends TestCase
         ]));
         $first = $app->request('/');
         $tag = '"' . hash('sha256', data: '') . '"';
-        self::assertSame($tag, $first->getHeaderLine('ETag'));
+        Assert::same($first->getHeaderLine('ETag'), $tag);
         $cached = $app->request('/', ['headers' => ['If-None-Match' => '"other", W/' . $tag]]);
-        self::assertSame(304, $cached->getStatusCode());
-        self::assertSame('', (string) $cached->getBody());
-        self::assertSame('private', $cached->getHeaderLine('Cache-Control'));
-        self::assertSame('yes', $cached->getHeaderLine('X-Retained'));
-        self::assertFalse($cached->hasHeader('Content-Length'));
-        self::assertFalse($cached->hasHeader('Content-Type'));
+        Assert::same($cached->getStatusCode(), 304);
+        Assert::same((string) $cached->getBody(), '');
+        Assert::same($cached->getHeaderLine('Cache-Control'), 'private');
+        Assert::same($cached->getHeaderLine('X-Retained'), 'yes');
+        Assert::false($cached->hasHeader('Content-Length'));
+        Assert::false($cached->hasHeader('Content-Type'));
     }
 
     public function testEtagHandlesQuotedCommasAndHeadWithoutReadingTheBody(): void
@@ -174,8 +174,8 @@ final class AdvancedMiddlewareTest extends TestCase
             'ETag' => '"one,two"',
         ]));
         $response = $app->request('/', ['method' => 'HEAD', 'headers' => ['If-None-Match' => '"other", W/"one,two"']]);
-        self::assertSame(304, $response->getStatusCode());
-        self::assertSame('', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 304);
+        Assert::same((string) $response->getBody(), '');
     }
 
     public function testEtagPreservesCursorAndSkipsNonSuccessResponses(): void
@@ -186,9 +186,9 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->use('*', new ETag(weak: true));
         $app->get('/', static fn(Context $context): ResponseInterface => $context->body($body));
         $app->get('/missing', static fn(Context $context): ResponseInterface => $context->text('missing', 404));
-        self::assertSame('W/"' . hash('sha256', data: 'abcdef') . '"', $app->request('/')->getHeaderLine('ETag'));
-        self::assertSame(2, $body->tell());
-        self::assertFalse($app->request('/missing')->hasHeader('ETag'));
+        Assert::same($app->request('/')->getHeaderLine('ETag'), 'W/"' . hash('sha256', data: 'abcdef') . '"');
+        Assert::same($body->tell(), 2);
+        Assert::false($app->request('/missing')->hasHeader('ETag'));
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -215,12 +215,12 @@ final class AdvancedMiddlewareTest extends TestCase
         ]));
         $response = $app->request('/', ['headers' => ['Accept-Encoding' => $acceptEncoding]]);
         $bytes = (string) $response->getBody();
-        self::assertSame($encoding, $response->getHeaderLine('Content-Encoding'));
-        self::assertSame($body, $encoding === 'gzip' ? gzdecode($bytes) : $bytes);
-        self::assertSame('"' . hash('sha256', $bytes) . '"', $response->getHeaderLine('ETag'));
-        self::assertSame('Origin, Accept-Encoding', $response->getHeaderLine('Vary'));
+        Assert::same($response->getHeaderLine('Content-Encoding'), $encoding);
+        Assert::same($encoding === 'gzip' ? gzdecode($bytes) : $bytes, $body);
+        Assert::same($response->getHeaderLine('ETag'), '"' . hash('sha256', $bytes) . '"');
+        Assert::same($response->getHeaderLine('Vary'), 'Origin, Accept-Encoding');
         if ($encoding === 'gzip') {
-            self::assertSame((string) strlen($bytes), $response->getHeaderLine('Content-Length'));
+            Assert::same($response->getHeaderLine('Content-Length'), (string) strlen($bytes));
         }
     }
 
@@ -231,29 +231,29 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->use('*', new ETag());
         $app->get('/', static fn(Context $context): ResponseInterface => $context->text('abc'));
         $first = $app->request('/', ['headers' => ['Accept-Encoding' => 'gzip']]);
-        self::assertSame('W/"' . hash('sha256', data: 'abc') . '"', $first->getHeaderLine('ETag'));
+        Assert::same($first->getHeaderLine('ETag'), 'W/"' . hash('sha256', data: 'abc') . '"');
         $cached = $app->request('/', ['headers' => [
             'Accept-Encoding' => 'gzip',
             'If-None-Match' => $first->getHeaderLine('ETag'),
         ]]);
-        self::assertSame(304, $cached->getStatusCode());
-        self::assertSame('Accept-Encoding', $cached->getHeaderLine('Vary'));
-        self::assertFalse($cached->hasHeader('Content-Encoding'));
+        Assert::same($cached->getStatusCode(), 304);
+        Assert::same($cached->getHeaderLine('Vary'), 'Accept-Encoding');
+        Assert::false($cached->hasHeader('Content-Encoding'));
     }
 
     public function testBodyTransformsDoNotReadNonSeekableBodies(): void
     {
-        $body = $this->createMock(StreamInterface::class);
-        $body->method('isReadable')->willReturn(true);
-        $body->method('isSeekable')->willReturn(false);
-        $body->expects(self::never())->method('read');
+        $body = Double::for(StreamInterface::class);
+        $body->allows('isReadable')->returns(true);
+        $body->allows('isSeekable')->returns(false);
+        $body->expects('read')->never();
         $app = new Hono();
         $app->use('*', new ETag(), new Compress(minimumLength: 0));
         $app->get('/', static fn(Context $context): ResponseInterface => $context->body($body));
         $response = $app->request('/', ['headers' => ['Accept-Encoding' => 'gzip']]);
-        self::assertFalse($response->hasHeader('ETag'));
-        self::assertFalse($response->hasHeader('Content-Encoding'));
-        self::assertSame($body, $response->getBody());
+        Assert::false($response->hasHeader('ETag'));
+        Assert::false($response->hasHeader('Content-Encoding'));
+        Assert::same($response->getBody(), $body);
     }
 
     public function testBodyTransformsNeverStartStreamingProducers(): void
@@ -269,17 +269,17 @@ final class AdvancedMiddlewareTest extends TestCase
         });
         foreach (['HEAD', 'head', 'GET'] as $method) {
             $response = $app->request('/', ['method' => $method, 'headers' => ['Accept-Encoding' => 'gzip']]);
-            self::assertSame(0, $started);
-            self::assertFalse($response->hasHeader('ETag'));
-            self::assertFalse($response->hasHeader('Content-Encoding'));
+            Assert::same($started, 0);
+            Assert::false($response->hasHeader('ETag'));
+            Assert::false($response->hasHeader('Content-Encoding'));
             if ($method === 'GET') {
-                self::assertSame('chunk', $response->getBody()->getContents());
+                Assert::same($response->getBody()->getContents(), 'chunk');
             }
         }
-        self::assertSame(1, $started);
+        Assert::same($started, 1);
         $refused = $app->request('/', ['headers' => ['Accept-Encoding' => 'gzip, identity;q=0']]);
-        self::assertSame(406, $refused->getStatusCode());
-        self::assertSame(1, $started);
+        Assert::same($refused->getStatusCode(), 406);
+        Assert::same($started, 1); // @phpstan-ignore staticMethod.alreadyNarrowedType (The request can start the producer.)
     }
 
     public function testCompressionNeverSendsAnExplicitlyForbiddenIdentityRepresentation(): void
@@ -289,24 +289,24 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->get('/', static fn(Context $context): ResponseInterface => $context->text('small'));
         foreach (['gzip;q=0, identity;q=0', '*;q=0', 'br, identity;q=0'] as $header) {
             $response = $app->request('/', ['headers' => ['Accept-Encoding' => $header]]);
-            self::assertSame(406, $response->getStatusCode());
-            self::assertSame('', (string) $response->getBody());
-            self::assertSame('Accept-Encoding', $response->getHeaderLine('Vary'));
+            Assert::same($response->getStatusCode(), 406);
+            Assert::same((string) $response->getBody(), '');
+            Assert::same($response->getHeaderLine('Vary'), 'Accept-Encoding');
         }
         $response = $app->request('/', ['headers' => ['Accept-Encoding' => 'gzip, identity;q=0']]);
-        self::assertSame('gzip', $response->getHeaderLine('Content-Encoding'));
-        self::assertSame('small', gzdecode((string) $response->getBody()));
+        Assert::same($response->getHeaderLine('Content-Encoding'), 'gzip');
+        Assert::same(gzdecode((string) $response->getBody()), 'small');
     }
 
     public function testCompressionFailureClosesItsTemporaryFileAndRestoresTheSourceCursor(): void
     {
         $opened = null;
-        $streams = $this->createMock(StreamFactoryInterface::class);
+        $streams = Double::for(StreamFactoryInterface::class);
         $streams
-            ->expects(self::once())
-            ->method('createStreamFromResource')
-            ->willReturnCallback(static function ($resource) use (&$opened): StreamInterface {
-                $opened = $resource;
+            ->expects('createStreamFromResource')
+            ->times(1)
+            ->resolves(static function (mixed ...$arguments) use (&$opened): never {
+                $opened = $arguments[0];
                 throw new RuntimeException('Stream factory failed');
             });
         $body = Stream::create('body');
@@ -315,9 +315,9 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->use('*', new Compress(minimumLength: 0, streams: $streams));
         $app->get('/', static fn(Context $context): ResponseInterface => $context->body($body));
         $response = $app->request('/', ['headers' => ['Accept-Encoding' => 'gzip']]);
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('resource (closed)', gettype($opened));
-        self::assertSame(2, $body->tell());
+        Assert::same($response->getStatusCode(), 500);
+        Assert::same(gettype($opened), 'resource (closed)');
+        Assert::same($body->tell(), 2);
     }
 
     public function testCompressionPreservesPartialAndNoTransformRepresentations(): void
@@ -332,17 +332,17 @@ final class AdvancedMiddlewareTest extends TestCase
         ]));
         foreach (['/range', '/fixed'] as $path) {
             $response = $app->request($path, ['headers' => ['Accept-Encoding' => 'gzip']]);
-            self::assertFalse($response->hasHeader('Content-Encoding'));
-            self::assertSame('abc', (string) $response->getBody());
+            Assert::false($response->hasHeader('Content-Encoding'));
+            Assert::same((string) $response->getBody(), 'abc');
         }
     }
 
     public function testHeadCompressionMetadataNeverReadsABody(): void
     {
-        $body = $this->createMock(StreamInterface::class);
-        $body->method('isReadable')->willReturn(true);
-        $body->method('isSeekable')->willReturn(true);
-        $body->expects(self::never())->method('read');
+        $body = Double::for(StreamInterface::class);
+        $body->allows('isReadable')->returns(true);
+        $body->allows('isSeekable')->returns(true);
+        $body->expects('read')->never();
         $app = new Hono();
         $app->use('*', new Compress());
         $app->get('/', static fn(Context $context): ResponseInterface => $context->body($body, 200, [
@@ -350,10 +350,10 @@ final class AdvancedMiddlewareTest extends TestCase
             'Content-Length' => '123',
         ]));
         $response = $app->request('/', ['method' => 'HEAD', 'headers' => ['Accept-Encoding' => 'gzip, identity;q=0']]);
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('gzip', $response->getHeaderLine('Content-Encoding'));
-        self::assertSame('W/"original"', $response->getHeaderLine('ETag'));
-        self::assertFalse($response->hasHeader('Content-Length'));
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same($response->getHeaderLine('Content-Encoding'), 'gzip');
+        Assert::same($response->getHeaderLine('ETag'), 'W/"original"');
+        Assert::false($response->hasHeader('Content-Length'));
     }
 
     public function testOptional405DoesNotReplaceIntentional404OrErrors(): void
@@ -368,14 +368,14 @@ final class AdvancedMiddlewareTest extends TestCase
             throw new HttpException(404, 'hidden');
         });
         $app->get('/error', static fn(Context $context): ResponseInterface => $context->text('unused'));
-        self::assertSame(404, $app->request('/item')->getStatusCode());
-        self::assertSame(404, $app->request('/item', ['method' => 'get'])->getStatusCode());
+        Assert::same($app->request('/item')->getStatusCode(), 404);
+        Assert::same($app->request('/item', ['method' => 'get'])->getStatusCode(), 404);
         $response = $app->request('/item', ['method' => 'PUT']);
-        self::assertSame(405, $response->getStatusCode());
-        self::assertSame('GET, HEAD, POST', $response->getHeaderLine('Allow'));
-        self::assertSame(404, $app->request('/any', ['method' => 'PUT'])->getStatusCode());
-        self::assertSame(404, $app->request('/head-only', ['method' => 'PUT'])->getStatusCode());
-        self::assertSame(404, $app->request('/error', ['method' => 'PUT'])->getStatusCode());
+        Assert::same($response->getStatusCode(), 405);
+        Assert::same($response->getHeaderLine('Allow'), 'GET, HEAD, POST');
+        Assert::same($app->request('/any', ['method' => 'PUT'])->getStatusCode(), 404);
+        Assert::same($app->request('/head-only', ['method' => 'PUT'])->getStatusCode(), 404);
+        Assert::same($app->request('/error', ['method' => 'PUT'])->getStatusCode(), 404);
     }
 
     public function test405UsesTheApplicationsConfiguredPathLimit(): void
@@ -385,8 +385,8 @@ final class AdvancedMiddlewareTest extends TestCase
         $path = '/' . str_repeat('a', times: 9000);
         $app->get($path, static fn(Context $context): ResponseInterface => $context->text('ok'));
         $response = $app->request($path, ['method' => 'POST']);
-        self::assertSame(405, $response->getStatusCode());
-        self::assertSame('GET, HEAD', $response->getHeaderLine('Allow'));
+        Assert::same($response->getStatusCode(), 405);
+        Assert::same($response->getHeaderLine('Allow'), 'GET, HEAD');
     }
 
     public function testTrailingSlashRedirectPreservesQueryAndNeverRedirectsUnsafeMethods(): void
@@ -395,11 +395,11 @@ final class AdvancedMiddlewareTest extends TestCase
         $app->use('*', new TrailingSlash());
         $app->get('/about', static fn(Context $context): ResponseInterface => $context->text('about'));
         $response = $app->request('/about/?x=1');
-        self::assertSame(301, $response->getStatusCode());
-        self::assertSame('http://localhost/about?x=1', $response->getHeaderLine('Location'));
-        self::assertSame(200, $app->request('/about')->getStatusCode());
-        self::assertSame(404, $app->request('/about/', ['method' => 'POST'])->getStatusCode());
-        self::assertSame(404, $app->request('/')->getStatusCode());
+        Assert::same($response->getStatusCode(), 301);
+        Assert::same($response->getHeaderLine('Location'), 'http://localhost/about?x=1');
+        Assert::same($app->request('/about')->getStatusCode(), 200);
+        Assert::same($app->request('/about/', ['method' => 'POST'])->getStatusCode(), 404);
+        Assert::same($app->request('/')->getStatusCode(), 404);
     }
 
     public function testAppendSlashAlwaysRedirectsBeforeEndpoint(): void
@@ -407,7 +407,7 @@ final class AdvancedMiddlewareTest extends TestCase
         $app = new Hono();
         $app->use('*', new TrailingSlash(append: true, alwaysRedirect: true));
         $app->get('/about', static fn(Context $context): ResponseInterface => $context->text('not reached'));
-        self::assertSame(301, $app->request('/about')->getStatusCode());
-        self::assertSame(404, $app->request('/about/')->getStatusCode());
+        Assert::same($app->request('/about')->getStatusCode(), 301);
+        Assert::same($app->request('/about/')->getStatusCode(), 404);
     }
 }

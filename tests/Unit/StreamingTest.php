@@ -12,15 +12,18 @@ use PhpHono\Helper\Streaming;
 use PhpHono\Hono;
 use PhpHono\HonoRequest;
 use PhpHono\Http\StreamingBody;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Expect;
+use Testo\Test;
 
 /**
  * Producer lifecycle and SSE framing have separate regression cases for the same public API.
  * @mago-expect lint:too-many-methods
  */
-final class StreamingTest extends TestCase
+#[Test]
+final class StreamingTest
 {
     public function testMetadataAndClosingUnstartedStreamNeverInvokeProducer(): void
     {
@@ -29,18 +32,18 @@ final class StreamingTest extends TestCase
             $started = true;
             yield 'hello';
         });
-        self::assertNull($body->getSize());
-        self::assertFalse($body->eof());
-        self::assertFalse($body->isSeekable());
-        self::assertFalse($body->isWritable());
-        self::assertTrue($body->isReadable());
-        self::assertSame(0, $body->tell());
-        self::assertFalse($body->getMetadata('seekable'));
-        self::assertSame('', $body->read(0));
+        Assert::null($body->getSize());
+        Assert::false($body->eof());
+        Assert::false($body->isSeekable());
+        Assert::false($body->isWritable());
+        Assert::true($body->isReadable());
+        Assert::same($body->tell(), 0);
+        Assert::false($body->getMetadata('seekable'));
+        Assert::same($body->read(0), '');
         $body->close();
-        self::assertTrue($body->eof());
-        self::assertFalse($body->isReadable());
-        self::assertFalse($started);
+        Assert::true($body->eof());
+        Assert::false($body->isReadable());
+        Assert::false($started);
     }
 
     public function testFirstReadReturnsBeforeAdvancingProducerAndCloseRunsFinally(): void
@@ -56,22 +59,22 @@ final class StreamingTest extends TestCase
                 $events[] = 'close';
             }
         });
-        self::assertSame('fi', $body->read(2));
-        self::assertSame('rst', $body->read(8192));
-        self::assertSame(['start'], $events);
-        self::assertSame(5, $body->tell());
+        Assert::same($body->read(2), 'fi');
+        Assert::same($body->read(8192), 'rst');
+        Assert::same($events, ['start']);
+        Assert::same($body->tell(), 5);
         $body->close();
-        self::assertSame(['start', 'close'], $events);
+        Assert::same($events, ['start', 'close']);
     }
 
     public function testEmptyChunksAndEndOfStream(): void
     {
         $body = new StreamingBody(static fn(): array => ['', 'a', '', 'bc']);
-        self::assertSame('a', $body->read(8192));
-        self::assertSame('bc', $body->getContents());
-        self::assertTrue($body->eof());
-        self::assertSame(3, $body->tell());
-        self::assertSame('', $body->read(1));
+        Assert::same($body->read(8192), 'a');
+        Assert::same($body->getContents(), 'bc');
+        Assert::true($body->eof());
+        Assert::same($body->tell(), 3);
+        Assert::same($body->read(1), '');
     }
 
     public function testProducerErrorPropagatesToEmitterAndCanBeClosed(): void
@@ -85,16 +88,16 @@ final class StreamingTest extends TestCase
                 $closed = true;
             }
         });
-        self::assertSame('first', $body->read(8192));
+        Assert::same($body->read(8192), 'first');
         try {
             $body->read(8192);
-            self::fail('Producer failure must not become a successful EOF.');
+            Assert::fail('Producer failure must not become a successful EOF.');
         } catch (RuntimeException $error) {
-            self::assertSame('producer failed', $error->getMessage());
+            Assert::same($error->getMessage(), 'producer failed');
         } finally {
             $body->close();
         }
-        self::assertTrue($closed);
+        Assert::true($closed);
     }
 
     public function testHeadNeverStartsProducer(): void
@@ -108,8 +111,8 @@ final class StreamingTest extends TestCase
             });
         });
         $response = $app->request('/', ['method' => 'HEAD']);
-        self::assertSame('', (string) $response->getBody());
-        self::assertFalse($started);
+        Assert::same((string) $response->getBody(), '');
+        Assert::false($started);
     }
 
     public function testSseFramesMultilineDataAndMetadata(): void
@@ -119,10 +122,10 @@ final class StreamingTest extends TestCase
             ['data' => "one\r\ntwo\rthree\n", 'event' => 'update', 'id' => '42', 'retry' => 1000],
             ['data' => ''],
         ]);
-        self::assertSame('text/event-stream; charset=UTF-8', $response->getHeaderLine('Content-Type'));
-        self::assertSame(
-            "event: update\nid: 42\nretry: 1000\ndata: one\ndata: two\ndata: three\ndata: \n\ndata: \n\n",
+        Assert::same($response->getHeaderLine('Content-Type'), 'text/event-stream; charset=UTF-8');
+        Assert::same(
             (string) $response->getBody(),
+            "event: update\nid: 42\nretry: 1000\ndata: one\ndata: two\ndata: three\ndata: \n\ndata: \n\n",
         );
     }
 
@@ -133,7 +136,7 @@ final class StreamingTest extends TestCase
             'data' => 'safe',
             'id' => "one\ndata: injected",
         ]]);
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         $response->getBody()->getContents();
     }
 
@@ -159,7 +162,7 @@ final class StreamingTest extends TestCase
         $context = new Context(new HonoRequest(new Psr17Factory()->createServerRequest('GET', '/')));
         // @phpstan-ignore argument.type (Malformed runtime SSE fields deliberately violate the public PHPDoc.)
         $response = Streaming::streamSSE($context, static fn(): array => [$event]);
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         $response->getBody()->getContents();
     }
 
@@ -170,15 +173,15 @@ final class StreamingTest extends TestCase
         $response = Streaming::streamText($context, static fn(): array => ['hello'], headers: [
             'content-type' => 'application/custom',
         ]);
-        self::assertSame(201, $response->getStatusCode());
-        self::assertSame('application/custom', $response->getHeaderLine('Content-Type'));
+        Assert::same($response->getStatusCode(), 201);
+        Assert::same($response->getHeaderLine('Content-Type'), 'application/custom');
     }
 
     public function testClosedStreamCannotBeRead(): void
     {
         $body = new StreamingBody(static fn(): array => ['hello']);
-        self::assertNull($body->detach());
-        $this->expectException(RuntimeException::class);
+        Assert::null($body->detach());
+        Expect::exception(RuntimeException::class);
         $body->read(1);
     }
 }

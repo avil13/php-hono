@@ -11,11 +11,14 @@ use Nyholm\Psr7\Factory\Psr17Factory;
 use PhpHono\Context;
 use PhpHono\Hono;
 use PhpHono\Http\ResponseFactory;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
+use Testo\Assert;
+use Testo\Expect;
+use Testo\Test;
 
-final class ResponseFactoryTest extends TestCase
+#[Test]
+final class ResponseFactoryTest
 {
     public function testAlternativeGuzzlePsr7Implementation(): void
     {
@@ -26,9 +29,9 @@ final class ResponseFactoryTest extends TestCase
             ->createServerRequest('POST', 'https://example.test/echo')
             ->withBody($factory->createStream('{"from":"Guzzle"}'));
         $response = $app->handle($request);
-        self::assertInstanceOf(Response::class, $response);
-        self::assertSame(201, $response->getStatusCode());
-        self::assertSame('{"from":"Guzzle"}', (string) $response->getBody());
+        Assert::instanceOf($response, Response::class);
+        Assert::same($response->getStatusCode(), 201);
+        Assert::same((string) $response->getBody(), '{"from":"Guzzle"}');
     }
 
     public function testInjectedFactoryAndJsonFailure(): void
@@ -48,21 +51,21 @@ final class ResponseFactoryTest extends TestCase
         $app->get('/', static fn(Context $c): ResponseInterface => $c->json(['text' => 'Привет / 世界']));
         $app->get('/error', static fn(Context $c): ResponseInterface => $c->json(NAN));
         $response = $app->request('https://never-contacted.invalid/');
-        self::assertSame('{"text":"Привет / 世界"}', (string) $response->getBody());
-        self::assertSame('custom', $response->getHeaderLine('X-Factory'));
-        self::assertSame(500, $app->request('/error')->getStatusCode());
-        self::assertSame(2, $factory->calls);
+        Assert::same((string) $response->getBody(), '{"text":"Привет / 世界"}');
+        Assert::same($response->getHeaderLine('X-Factory'), 'custom');
+        Assert::same($app->request('/error')->getStatusCode(), 500);
+        Assert::same($factory->calls, 2);
     }
 
     public function testHeaderInjectionIsRejected(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         new ResponseFactory()->create(headers: ['Location' => "/safe\r\nX-Injected: yes"]);
     }
 
     public function testUnsupportedRequestOptionsAreRejected(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         new Hono()->request('/', ['unsupported' => true]);
     }
 }

@@ -6,7 +6,7 @@
 
 ## Инструменты
 
-**Mago** используется для форматирования и lint; **PHPStan** — для проверки типов на уровне `max`; **PHPUnit** — для тестов. Mago analyzer пока не становится вторым обязательным анализатором типов. Это сохраняет отдельную проверку PHPDoc generics, callable signatures и PSR contracts в PHPStan. [Уровни PHPStan](https://phpstan.org/user-guide/rule-levels).
+**Mago** используется для форматирования и lint; **PHPStan** — для проверки типов на уровне `max`; **Testo** — для тестов. Mago analyzer пока не становится вторым обязательным анализатором типов. Это сохраняет отдельную проверку PHPDoc generics, callable signatures и PSR contracts в PHPStan. [Уровни PHPStan](https://phpstan.org/user-guide/rule-levels).
 
 Проект использует Mago **1.59.0**, исследован стабильный тег [`95a25d686a2b584c387326e466d6ead8c885465d`](https://github.com/carthage-software/mago/tree/95a25d686a2b584c387326e466d6ead8c885465d). В исходниках есть целевая версия PHP 8.5; конфигурация и smoke-сценарии проверяются на PHP 8.5. Это инструменты разработки, не зависимости production runtime. [Поддерживаемые PHP versions](https://github.com/carthage-software/mago/blob/95a25d686a2b584c387326e466d6ead8c885465d/crates/php-version/src/lib.rs).
 
@@ -82,7 +82,7 @@ Composer scripts:
 | `composer format:check` | `mago fmt --check`, без записи |
 | `composer lint` | `mago lint`, без `--fix` |
 | `composer analyse` | PHPStan с репозиторной конфигурацией `level: max` |
-| `composer test` | PHPUnit |
+| `composer test` | Testo |
 | `composer check:style` | Format check, затем lint; ненулевой exit code любого шага сохраняется |
 | `composer check` | Style, type analysis и tests |
 | `composer check:staged` | Style-проверка снимка Git index по правилам ниже |
@@ -114,7 +114,7 @@ Hook не меняет index/working tree, не выполняет `git add`, `s
 - Изменение `mago.toml`, rename/delete и пути с пробелами учитываются; после успеха и ошибки staged/unstaged содержимое остаётся побайтно прежним, временные файлы удалены.
 - Существующие hooks сохраняются; отсутствующий бинарник не приводит к успешному пропуску проверки или сетевой установке из hook.
 
-Тесты `tests/Tooling` создают временные Git repositories и проверяют эти сценарии без изменения текущего index или Git hooks. Основной CI запускает `composer check`; отдельная runtime matrix выполняет [FPM/FrankenPHP HTTP-проверки](deployment.md#воспроизводимая-проверка-транспорта). Сторонний swew/test не входит в обязательный toolchain; тестовый API проекта — PHPUnit.
+Тесты `tests/Tooling` создают временные Git repositories и проверяют эти сценарии без изменения текущего index или Git hooks. Основной CI запускает `composer check`; отдельная runtime matrix выполняет [FPM/FrankenPHP HTTP-проверки](deployment.md#воспроизводимая-проверка-транспорта).
 
 Далее: [тестирование](testing.md), [план T01](https://github.com/avil13/php-hono/blob/master/spec/tasks/01-mvp.md#t01), [архитектура проверок](https://github.com/avil13/php-hono/blob/master/spec/03-architecture.md).
 

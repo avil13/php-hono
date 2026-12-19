@@ -8,10 +8,11 @@ use Closure;
 use LogicException;
 use PhpHono\Context;
 use PhpHono\Hono;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Test;
 use Throwable;
 
 /**
@@ -24,15 +25,16 @@ use Throwable;
  * @mago-expect lint:cyclomatic-complexity
  * @mago-expect lint:kan-defect
  */
-final class ConformanceTest extends TestCase
+#[Test]
+final class ConformanceTest
 {
     public function testNonStrictMatchingPreservesTheOriginalRequestPath(): void
     {
         $app = new Hono(strict: false);
         $app->get('/about', static fn(Context $context): ResponseInterface => $context->text($context->req->path()));
         $response = $app->request('/about/');
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('/about/', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same((string) $response->getBody(), '/about/');
     }
 
     /** @return iterable<string, array{Fixture}> */
@@ -80,10 +82,10 @@ final class ConformanceTest extends TestCase
         }
 
         $expectations = $fixture['expected'];
-        self::assertContains($fixture['classification'], ['compatible', 'intentional-difference']);
+        Assert::contains(['compatible', 'intentional-difference'], $fixture['classification']);
         if ($fixture['classification'] === 'intentional-difference') {
             if (!array_key_exists('phpExpected', $fixture)) {
-                self::fail('A deliberate difference needs its own PHP expectation.');
+                Assert::fail('A deliberate difference needs its own PHP expectation.');
             }
             $expectations = $fixture['phpExpected'];
         }
@@ -96,22 +98,22 @@ final class ConformanceTest extends TestCase
                 'body' => $request['body'] ?? '',
             ]);
             $expected = $expectations[$index];
-            self::assertSame($expected['status'], $response->getStatusCode());
+            Assert::same($response->getStatusCode(), $expected['status']);
             $actualHeaders = [];
             foreach ($response->getHeaders() as $name => $values) {
                 $actualHeaders[strtolower($name)] = implode(', ', $values);
             }
-            self::assertSame(self::normalizeHeaders($expected['headers']), self::normalizeHeaders($actualHeaders));
+            Assert::same(self::normalizeHeaders($actualHeaders), self::normalizeHeaders($expected['headers']));
             $body = (string) $response->getBody();
-            self::assertSame($expected['trace'], $trace);
+            Assert::same($trace, $expected['trace']);
             if (str_starts_with($response->getHeaderLine('Content-Type'), 'application/json')) {
-                self::assertEquals(
-                    json_decode($expected['body'], associative: false, depth: 512, flags: JSON_THROW_ON_ERROR),
+                Assert::equals(
                     json_decode($body, associative: false, depth: 512, flags: JSON_THROW_ON_ERROR),
+                    json_decode($expected['body'], associative: false, depth: 512, flags: JSON_THROW_ON_ERROR),
                 );
                 continue;
             }
-            self::assertSame($expected['body'], $body);
+            Assert::same($body, $expected['body']);
         }
     }
 

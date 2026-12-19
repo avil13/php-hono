@@ -6,7 +6,7 @@
 
 ## Requirements and installation
 
-You need **PHP 8.5+** and Composer. HTTP objects use PSR-7/17, with `nyholm/psr7` as the default implementation. Application tests use PHPUnit. You do not need Node.js to use the PHP framework.
+You need **PHP 8.5+** and Composer. HTTP objects use PSR-7/17, with `nyholm/psr7` as the default implementation. Application tests use Testo. You do not need Node.js to use the PHP framework.
 
 The package is named `php-hono/php-hono`; it has not been published externally yet. From a repository checkout, run:
 
@@ -30,7 +30,7 @@ To use the unpublished package in a separate application, add the local checkout
 }
 ```
 
-Run `composer install` in the application directory. The path version is for the local Composer repository; it does not indicate a published release. Runtime dependencies include Nyholm and the PSR interfaces. Mago, PHPUnit and PHPStan are development tools for the framework itself.
+Run `composer install` in the application directory. The path version is for the local Composer repository; it does not indicate a published release. Runtime dependencies include Nyholm and the PSR interfaces. Mago, Testo and PHPStan are development tools for the framework itself.
 
 ## A small application structure
 

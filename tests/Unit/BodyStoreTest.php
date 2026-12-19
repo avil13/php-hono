@@ -7,27 +7,30 @@ namespace PhpHono\Tests\Unit;
 use Nyholm\Psr7\Stream;
 use PhpHono\HttpException;
 use PhpHono\Internal\BodyStore;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Expect;
+use Testo\Test;
 
-final class BodyStoreTest extends TestCase
+#[Test]
+final class BodyStoreTest
 {
     public function testNonSeekableSourceIsReadOnceAndReplayIsIndependent(): void
     {
         $source = self::nonSeekable('hello world');
         $store = new BodyStore($source);
-        self::assertFalse($source->isSeekable());
-        self::assertSame('hello world', $store->bytes());
+        Assert::false($source->isSeekable());
+        Assert::string($store->bytes())->same('hello world');
         $source->close();
 
         $replay = $store->replay();
-        self::assertTrue($store->owns($replay));
-        self::assertSame('hello', $replay->read(5));
-        self::assertSame('hello world', $store->bytes());
-        self::assertSame(' world', $replay->getContents());
+        Assert::true($store->owns($replay));
+        Assert::same($replay->read(5), 'hello');
+        Assert::string($store->bytes())->same('hello world');
+        Assert::same($replay->getContents(), ' world');
         $replay->rewind();
-        self::assertSame('hello world', (string) $replay);
+        Assert::same((string) $replay, 'hello world');
     }
 
     public function testOversizedSourceStopsAfterLimitPlusOneAndCannotBeRetried(): void
@@ -37,62 +40,62 @@ final class BodyStoreTest extends TestCase
 
         try {
             $store->bytes();
-            self::fail('Oversized body was accepted');
+            Assert::fail('Oversized body was accepted');
         } catch (HttpException $exception) {
-            self::assertSame(413, $exception->status);
+            Assert::same($exception->status, 413);
         }
 
-        self::assertSame('67890', $source->getContents());
-        $this->expectException(HttpException::class);
+        Assert::same($source->getContents(), '67890');
+        Expect::exception(HttpException::class);
         $store->bytes(100);
     }
 
     public function testLowerLimitAlsoChecksCachedBytes(): void
     {
         $store = new BodyStore(Stream::create('12345'));
-        self::assertSame('12345', $store->bytes());
-        $this->expectException(HttpException::class);
+        Assert::same($store->bytes(), '12345');
+        Expect::exception(HttpException::class);
         $store->bytes(4);
     }
 
     public function testEmptyBodyIsAllowedAtZeroLimit(): void
     {
         $store = new BodyStore(Stream::create(''), 0);
-        self::assertSame('', $store->bytes());
-        self::assertSame('', (string) $store->replay());
+        Assert::same($store->bytes(), '');
+        Assert::same((string) $store->replay(), '');
     }
 
     public function testReplayCannotChangeCachedBytes(): void
     {
         $store = new BodyStore(Stream::create('original'));
         $replay = $store->replay();
-        self::assertFalse($replay->isWritable());
+        Assert::false($replay->isWritable());
 
         try {
             $replay->write('changed');
-            self::fail('Replay stream was writable');
+            Assert::fail('Replay stream was writable');
         } catch (RuntimeException) {
-            self::assertSame('original', $store->bytes());
+            Assert::string($store->bytes())->same('original');
         }
 
-        self::assertNull($replay->detach());
-        self::assertNull($replay->getSize());
-        self::assertFalse($replay->isReadable());
-        self::assertSame('', (string) $replay);
-        self::assertSame('original', $store->bytes());
+        Assert::null($replay->detach());
+        Assert::null($replay->getSize());
+        Assert::false($replay->isReadable());
+        Assert::same((string) $replay, '');
+        Assert::string($store->bytes())->same('original');
     }
 
     public function testReplaySupportsRelativeSeekingAndEndOfStream(): void
     {
         $replay = new BodyStore(Stream::create('abcdef'))->replay();
         $replay->seek(-2, SEEK_END);
-        self::assertSame(4, $replay->tell());
-        self::assertSame('e', $replay->read(1));
-        self::assertFalse($replay->eof());
+        Assert::same($replay->tell(), 4);
+        Assert::same($replay->read(1), 'e');
+        Assert::false($replay->eof());
         $replay->seek(-3, SEEK_CUR);
-        self::assertSame('cdef', $replay->getContents());
-        self::assertTrue($replay->eof());
-        $this->expectException(RuntimeException::class);
+        Assert::same($replay->getContents(), 'cdef');
+        Assert::true($replay->eof());
+        Expect::exception(RuntimeException::class);
         $replay->seek(-1);
     }
 

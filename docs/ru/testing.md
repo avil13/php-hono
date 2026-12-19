@@ -8,15 +8,14 @@ Format/lint, PHPStan и pre-commit входят в общий набор [про
 
 ## Инструменты
 
-Основной инструмент — PHPUnit 12.5. Его assertions и data providers подходят для проверки HTTP-ответов и таблиц маршрутов. Точная версия закреплена в composer.lock; отдельного обязательного php-hono test runner нет. Обычный формат теста соответствует [документации PHPUnit](https://docs.phpunit.de/en/12.5/writing-tests-for-phpunit.html).
-
-Установка самого фреймворка описана в [начале работы](getting-started.md). После установки PHPUnit файл теста запускается так:
+Репозиторий использует [Testo](https://php-testo.github.io/) для проверок и наборов данных. Версия закреплена в `composer.lock`. В своём приложении [установите фреймворк](getting-started.md), затем добавьте Testo как dev-зависимость и запустите файл с тестами:
 
 ```sh
-vendor/bin/phpunit --bootstrap vendor/autoload.php tests/AppTest.php
+composer require --dev testo/testo
+vendor/bin/testo --path=tests/AppTest.php
 ```
 
-В репозитории `composer test` запускает весь набор, `composer check` добавляет Mago и PHPStan max. swew/test не используется: PHPUnit покрывает текущие contract/integration/data-provider сценарии без дополнительного runner.
+В этом репозитории `composer test` запускает весь набор тестов, а `composer check` добавляет Mago и PHPStan max.
 
 ## Проверка маршрута
 
@@ -29,9 +28,11 @@ declare(strict_types=1);
 
 use PhpHono\Context;
 use PhpHono\Hono;
-use PHPUnit\Framework\TestCase;
+use Testo\Assert;
+use Testo\Test;
 
-final class AppTest extends TestCase
+#[Test]
+final class AppTest
 {
     public function testUserRouteReturnsJson(): void
     {
@@ -42,11 +43,11 @@ final class AppTest extends TestCase
 
         $response = $app->request('/users/42');
 
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
-        self::assertSame(
-            ['id' => '42'],
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same($response->getHeaderLine('Content-Type'), 'application/json');
+        Assert::same(
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR),
+            ['id' => '42'],
         );
     }
 
@@ -59,9 +60,9 @@ final class AppTest extends TestCase
 
         $response = $app->request('/', ['method' => 'HEAD']);
 
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('HEAD', $response->getHeaderLine('X-Method'));
-        self::assertSame('', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same($response->getHeaderLine('X-Method'), 'HEAD');
+        Assert::same((string) $response->getBody(), '');
     }
 
     public function testMalformedJsonReturnsBadRequest(): void
@@ -75,7 +76,7 @@ final class AppTest extends TestCase
             'body' => '{',
         ]);
 
-        self::assertSame(400, $response->getStatusCode());
+        Assert::same($response->getStatusCode(), 400);
     }
 }
 ```
@@ -93,10 +94,12 @@ declare(strict_types=1);
 
 use PhpHono\Context;
 use PhpHono\Hono;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Test;
 
-final class RouteTest extends TestCase
+#[Test]
+final class RouteTest
 {
     public static function paths(): iterable
     {
@@ -111,7 +114,7 @@ final class RouteTest extends TestCase
         $app = new Hono();
         $app->get('/users/:id', fn (Context $c) => $c->text('Found'));
 
-        self::assertSame($expectedStatus, $app->request($path)->getStatusCode());
+        Assert::same($app->request($path)->getStatusCode(), $expectedStatus);
     }
 }
 ```
@@ -120,7 +123,7 @@ final class RouteTest extends TestCase
 
 ## Проверка состояния между запросами
 
-Этот метод можно добавить в класс PHPUnit `TestCase`. Он намеренно использует один экземпляр приложения:
+Этот метод можно добавить в класс с атрибутом `#[Test]`. Он намеренно использует один экземпляр приложения:
 
 ```php
 public function testContextDoesNotLeakBetweenRequests(): void
@@ -137,7 +140,7 @@ public function testContextDoesNotLeakBetweenRequests(): void
         $response = $app->request('/');
         $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
 
-        self::assertFalse($data['wasPresent'], 'Request ' . $requestNumber);
+        \Testo\Assert::false($data['wasPresent'], 'Request ' . $requestNumber);
     }
 }
 ```

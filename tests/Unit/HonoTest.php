@@ -8,12 +8,15 @@ use LogicException;
 use PhpHono\Context;
 use PhpHono\Hono;
 use PhpHono\HttpException;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Expect;
+use Testo\Test;
 use Throwable;
 
-final class HonoTest extends TestCase
+#[Test]
+final class HonoTest
 {
     public function testOverlappingRoutesAndOnionOrder(): void
     {
@@ -31,9 +34,9 @@ final class HonoTest extends TestCase
         });
         $app->get('/users/me', static fn(Context $c): ResponseInterface => $c->text('profile'));
         $response = $app->request('/users/me');
-        self::assertSame(['before', 'me', 'after'], $trace);
-        self::assertSame('profile', (string) $response->getBody());
-        self::assertSame('yes', $response->getHeaderLine('X-Middleware'));
+        Assert::same($trace, ['before', 'me', 'after']);
+        Assert::same((string) $response->getBody(), 'profile');
+        Assert::same($response->getHeaderLine('X-Middleware'), 'yes');
     }
 
     public function testExplicitReplacementAndIgnoredReturnAfterNext(): void
@@ -44,7 +47,7 @@ final class HonoTest extends TestCase
             return $c->text('ignored');
         });
         $app->get('/', static fn(Context $c): ResponseInterface => $c->text('original'));
-        self::assertSame('original', (string) $app->request('/')->getBody());
+        Assert::same((string) $app->request('/')->getBody(), 'original');
 
         $other = new Hono();
         $other->use('*', static function (Context $c, callable $next): void {
@@ -56,10 +59,10 @@ final class HonoTest extends TestCase
             'X-Keep' => 'yes',
         ]));
         $response = $other->request('/');
-        self::assertSame(202, $response->getStatusCode());
-        self::assertSame('replacement', (string) $response->getBody());
-        self::assertFalse($response->hasHeader('ETag'));
-        self::assertSame('yes', $response->getHeaderLine('X-Keep'));
+        Assert::same($response->getStatusCode(), 202);
+        Assert::same((string) $response->getBody(), 'replacement');
+        Assert::false($response->hasHeader('ETag'));
+        Assert::same($response->getHeaderLine('X-Keep'), 'yes');
     }
 
     public function testDownstreamErrorsAreResponsesAndFailingErrorHandlerFallsBack(): void
@@ -73,13 +76,13 @@ final class HonoTest extends TestCase
             throw new RuntimeException('private detail');
         });
         $response = $app->request('/');
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('Internal Server Error', (string) $response->getBody());
-        self::assertSame('yes', $response->getHeaderLine('X-After'));
+        Assert::same($response->getStatusCode(), 500);
+        Assert::same((string) $response->getBody(), 'Internal Server Error');
+        Assert::same($response->getHeaderLine('X-After'), 'yes');
         $app->onError(static function (): never {
             throw new RuntimeException('another private detail');
         });
-        self::assertSame('Internal Server Error', (string) $app->request('/')->getBody());
+        Assert::same((string) $app->request('/')->getBody(), 'Internal Server Error');
     }
 
     public function testMissingResponseAndDoubleNextAreErrors(): void
@@ -93,7 +96,7 @@ final class HonoTest extends TestCase
                 }
             });
             $app->get('/', static fn(Context $c): ResponseInterface => $c->text('ok'));
-            self::assertSame(500, $app->request('/')->getStatusCode());
+            Assert::same($app->request('/')->getStatusCode(), 500);
         }
     }
 
@@ -105,13 +108,13 @@ final class HonoTest extends TestCase
         ]));
         $app->get('/empty', static fn(Context $c): ResponseInterface => $c->text('discard', 204));
         $head = $app->request('/', ['method' => 'HEAD']);
-        self::assertSame('', (string) $head->getBody());
-        self::assertSame('4', $head->getHeaderLine('Content-Length'));
+        Assert::same((string) $head->getBody(), '');
+        Assert::same($head->getHeaderLine('Content-Length'), '4');
         $lowercaseHead = $app->request('/', ['method' => 'head']);
-        self::assertSame(200, $lowercaseHead->getStatusCode());
-        self::assertSame('', (string) $lowercaseHead->getBody());
-        self::assertSame('', (string) $app->request('/empty')->getBody());
-        self::assertSame(404, $app->request('/', ['method' => 'POST'])->getStatusCode());
+        Assert::same($lowercaseHead->getStatusCode(), 200);
+        Assert::same((string) $lowercaseHead->getBody(), '');
+        Assert::same((string) $app->request('/empty')->getBody(), '');
+        Assert::same($app->request('/', ['method' => 'POST'])->getStatusCode(), 404);
     }
 
     public function testMountedErrorHandlerSnapshotAndBasePathFreeze(): void
@@ -126,10 +129,10 @@ final class HonoTest extends TestCase
         $child->get('/later', static fn(Context $c): ResponseInterface => $c->text('later'));
         $view = $app->basePath('/v2');
         $view->get('/x', static fn(Context $c): ResponseInterface => $c->text('view'));
-        self::assertSame('child', (string) $app->request('/v1/x')->getBody());
-        self::assertSame(404, $app->request('/v1/later')->getStatusCode());
-        self::assertSame('view', (string) $app->request('/v2/x')->getBody());
-        $this->expectException(LogicException::class);
+        Assert::same((string) $app->request('/v1/x')->getBody(), 'child');
+        Assert::same($app->request('/v1/later')->getStatusCode(), 404);
+        Assert::same((string) $app->request('/v2/x')->getBody(), 'view');
+        Expect::exception(LogicException::class);
         $view->get('/late', static fn(Context $c): ResponseInterface => $c->text('late'));
     }
 
@@ -141,11 +144,11 @@ final class HonoTest extends TestCase
             $c->set('old', true);
             return $c->json(['old' => $old, 'env' => $c->env]);
         });
-        self::assertSame(
-            '{"old":null,"env":{"mode":"one"}}',
+        Assert::same(
             (string) $app->request('/', [], ['mode' => 'one'])->getBody(),
+            '{"old":null,"env":{"mode":"one"}}',
         );
-        self::assertSame('{"old":null,"env":[]}', (string) $app->request('/')->getBody());
+        Assert::same((string) $app->request('/')->getBody(), '{"old":null,"env":[]}');
     }
 
     public function testHttpExceptionAndMalformedRequest(): void
@@ -154,8 +157,8 @@ final class HonoTest extends TestCase
         $app->get('/error', static function (Context $c): never {
             throw new HttpException(409, 'Conflict', $c->text('custom', 400));
         });
-        self::assertSame(409, $app->request('/error')->getStatusCode());
-        self::assertSame('custom', (string) $app->request('/error')->getBody());
-        self::assertSame(400, $app->request('/bad%GG')->getStatusCode());
+        Assert::same($app->request('/error')->getStatusCode(), 409);
+        Assert::same((string) $app->request('/error')->getBody(), 'custom');
+        Assert::same($app->request('/bad%GG')->getStatusCode(), 400);
     }
 }

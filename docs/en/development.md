@@ -6,7 +6,7 @@
 
 ## Tools
 
-**Mago** handles formatting and linting; **PHPStan** checks types at level `max`; **PHPUnit** runs tests. The Mago analyzer is not a second mandatory type analyzer. PHPDoc generics, callable signatures, and PSR contracts remain a separate PHPStan check. See [PHPStan rule levels](https://phpstan.org/user-guide/rule-levels).
+**Mago** handles formatting and linting; **PHPStan** checks types at level `max`; **Testo** runs tests. The Mago analyzer is not a second mandatory type analyzer. PHPDoc generics, callable signatures, and PSR contracts remain a separate PHPStan check. See [PHPStan rule levels](https://phpstan.org/user-guide/rule-levels).
 
 The project uses Mago **1.59.0**; the stable tag [`95a25d686a2b584c387326e466d6ead8c885465d`](https://github.com/carthage-software/mago/tree/95a25d686a2b584c387326e466d6ead8c885465d) was inspected. Its source supports the PHP 8.5 target; configuration and smoke scenarios are checked on PHP 8.5. These are development tools, not production runtime dependencies. See [supported PHP versions](https://github.com/carthage-software/mago/blob/95a25d686a2b584c387326e466d6ead8c885465d/crates/php-version/src/lib.rs).
 
@@ -82,7 +82,7 @@ Composer scripts:
 | `composer format:check` | `mago fmt --check`, without writing |
 | `composer lint` | `mago lint`, without `--fix` |
 | `composer analyse` | PHPStan with the repository's `level: max` configuration |
-| `composer test` | PHPUnit |
+| `composer test` | Testo |
 | `composer check:style` | Format check, then lint; a nonzero exit code from either step is preserved |
 | `composer check` | Style, type analysis, and tests |
 | `composer check:staged` | Style checks on a Git-index snapshot under the rules below |
@@ -114,7 +114,7 @@ Git allows local hooks to be bypassed, so CI must repeat checks against the comm
 - Changes to `mago.toml`, renames/deletions, and paths containing spaces are covered. After both success and failure, staged/unstaged contents remain byte-for-byte unchanged, and temporary files are removed.
 - Existing hooks are preserved; a missing binary does not silently skip the check or trigger a network installation from the hook.
 
-Tests in `tests/Tooling` create temporary Git repositories and check these scenarios without changing the current index or Git hooks. The main CI job runs `composer check`; a separate runtime matrix performs [FPM/FrankenPHP HTTP checks](deployment.md#reproducible-transport-checks). The third-party swew/test package is not part of the required toolchain; the project's testing API is PHPUnit.
+Tests in `tests/Tooling` create temporary Git repositories and check these scenarios without changing the current index or Git hooks. The main CI job runs `composer check`; a separate runtime matrix performs [FPM/FrankenPHP HTTP checks](deployment.md#reproducible-transport-checks).
 
 Next: [testing](testing.md), [T01 plan (Russian)](https://github.com/avil13/php-hono/blob/master/spec/tasks/01-mvp.md#t01), and [check architecture (Russian)](https://github.com/avil13/php-hono/blob/master/spec/03-architecture.md).
 

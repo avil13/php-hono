@@ -10,7 +10,7 @@ We also check the same 34 requests against [Hono 5.0.3](https://github.com/honoj
 
 ## What the Hono comparison checks
 
-The [fixture generator](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.md) executes the pinned Hono source in Node. The repository stores 19 scenarios and 34 HTTP requests with upstream status, headers, body, and trace. PHPUnit reads them without Node or network access. Regeneration is deterministic; the generator verifies the commit, version, and absence of local source changes.
+The [fixture generator](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.md) executes the pinned Hono source in Node. The repository stores 19 scenarios and 34 HTTP requests with upstream status, headers, body, and trace. Testo reads them without Node or network access. Regeneration is deterministic; the generator verifies the commit, version, and absence of local source changes.
 
 The corpus covers route ordering, middleware onion execution, optional/wildcard/segment regex patterns, parameters and percent decoding, HEAD/404, early responses, Response replacement, error handling, query/JSON/form data, and request isolation. Header names and their order are normalized; Content-Type may differ in whitespace after `;`. JSON is compared structurally while preserving the distinction between objects and arrays. Other body bytes and trace order are preserved.
 

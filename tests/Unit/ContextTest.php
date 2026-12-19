@@ -12,13 +12,16 @@ use PhpHono\Hono;
 use PhpHono\HonoRequest;
 use PhpHono\Tests\Fixtures\Identity;
 use PhpHono\Tests\Fixtures\User;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use stdClass;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Expect;
+use Testo\Test;
 use Throwable;
 
-final class ContextTest extends TestCase
+#[Test]
+final class ContextTest
 {
     public function testPreparedCookiesAppliedOnlyOnceAndHeaderRemovalPersists(): void
     {
@@ -26,13 +29,13 @@ final class ContextTest extends TestCase
         $c->header('X-Test', 'pending');
         $c->header('Set-Cookie', 'a=1');
         $response = $c->text('ok', 201, ['X-Test' => 'explicit', 'Set-Cookie' => ['b=2']]);
-        self::assertNull($c->response());
+        Assert::null($c->response());
         $c->setResponse($response);
-        self::assertSame(['a=1', 'b=2'], $c->response()?->getHeader('Set-Cookie'));
-        self::assertSame('explicit', $c->response()->getHeaderLine('X-Test'));
+        Assert::same($c->response()?->getHeader('Set-Cookie'), ['a=1', 'b=2']);
+        Assert::same($c->response()->getHeaderLine('X-Test'), 'explicit');
         $c->header('Set-Cookie', null);
         $c->setResponse($c->text('new'));
-        self::assertFalse($c->response()?->hasHeader('Set-Cookie'));
+        Assert::false($c->response()?->hasHeader('Set-Cookie'));
     }
 
     public function testTypedExtensionIdentityAndReplacement(): void
@@ -41,13 +44,13 @@ final class ContextTest extends TestCase
         $one = new stdClass();
         $two = new stdClass();
         $c->set(stdClass::class, $one);
-        self::assertSame($one, $c->extension(stdClass::class));
+        Assert::same($c->extension(stdClass::class), $one);
         $c->set(stdClass::class, $two);
-        self::assertSame($two, $c->extension(stdClass::class));
+        Assert::same($c->extension(stdClass::class), $two);
         $c->set(stdClass::class, null);
-        self::assertTrue($c->has(stdClass::class));
-        self::assertNull($c->get(stdClass::class));
-        $this->expectException(LogicException::class);
+        Assert::true($c->has(stdClass::class));
+        Assert::null($c->get(stdClass::class));
+        Expect::exception(LogicException::class);
         $c->extension(stdClass::class);
     }
 
@@ -57,10 +60,10 @@ final class ContextTest extends TestCase
         $context = $this->context();
         if ($key !== null) {
             $context->set($key, $value);
-            self::assertTrue($context->has($key));
-            self::assertSame($value, $context->get($key));
+            Assert::true($context->has($key));
+            Assert::same($context->get($key), $value);
         }
-        $this->expectException(LogicException::class);
+        Expect::exception(LogicException::class);
         $context->extension(Identity::class);
     }
 
@@ -98,16 +101,16 @@ final class ContextTest extends TestCase
         };
         $context = $this->context();
         $context->set(Identity::class, $identity);
-        self::assertSame($identity, $context->extension(Identity::class));
-        self::assertSame('alice', $context->extension(Identity::class)->name());
+        Assert::same($context->extension(Identity::class), $identity);
+        Assert::same($context->extension(Identity::class)->name(), 'alice');
         $identity->state->value = 'changed';
-        self::assertSame('changed', $state->value);
-        self::assertSame($identity, $context->extension(Identity::class));
-        self::assertSame(1, $constructions);
+        Assert::same($state->value, 'changed');
+        Assert::same($context->extension(Identity::class), $identity); // @phpstan-ignore staticMethod.alreadyNarrowedType (Check identity again after mutation.)
+        Assert::same($constructions, 1);
         $replacement = new User('bob');
         $context->set(Identity::class, $replacement);
-        self::assertSame($replacement, $context->extension(Identity::class));
-        self::assertSame('alice', $identity->name());
+        Assert::same($context->extension(Identity::class), $replacement);
+        Assert::same($identity->name(), 'alice');
     }
 
     public function testExtensionErrorsUseOnErrorAndItsFailureFallsBackWithoutRecursion(): void
@@ -117,11 +120,11 @@ final class ContextTest extends TestCase
             $c->extension(Identity::class)->name(),
         ));
         $handled->onError(static function (Throwable $error, Context $c): ResponseInterface {
-            self::assertInstanceOf(LogicException::class, $error);
-            self::assertSame($error, $c->error);
+            Assert::instanceOf($error, LogicException::class);
+            Assert::same($c->error, $error);
             return $c->text('Missing identity', 422);
         });
-        self::assertSame(422, $handled->request('/')->getStatusCode());
+        Assert::same($handled->request('/')->getStatusCode(), 422);
 
         $calls = 0;
         $handled->onError(static function (Throwable $error, Context $c) use (&$calls): ResponseInterface {
@@ -129,9 +132,9 @@ final class ContextTest extends TestCase
             return $c->json($c->extension(stdClass::class));
         });
         $fallback = $handled->request('/');
-        self::assertSame(500, $fallback->getStatusCode());
-        self::assertSame('Internal Server Error', (string) $fallback->getBody());
-        self::assertSame(1, $calls);
+        Assert::same($fallback->getStatusCode(), 500);
+        Assert::same((string) $fallback->getBody(), 'Internal Server Error');
+        Assert::same($calls, 1);
     }
 
     private function context(): Context

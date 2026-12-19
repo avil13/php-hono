@@ -28,7 +28,7 @@ $app->get('/users/:id', fn (Context $c) =>
 | [Context and responses](context-response.md) | Text/JSON/HTML, status codes, headers, cookies, and response replacement |
 | [Context extensions and dependencies](context-extensions.md) | Typed request state, constructor DI, bootstrap containers, and lifecycle |
 | [Errors](errors.md) | 404 responses, onError, HTTP errors, and diagnostics |
-| [Testing](testing.md) | PHPUnit, in-memory requests, datasets, and isolation checks |
+| [Testing](testing.md) | Testo, in-memory requests, datasets, and isolation checks |
 | [Development and checks](development.md) | Mago, strict linting, and pre-commit checks |
 | [Deployment](deployment.md) | PSR-7 input, SAPI/FPM, the local server, FrankenPHP workers, and SSE |
 | [Compatibility](compatibility.md) | Differences from JavaScript Hono, the implemented profile, and limitations |

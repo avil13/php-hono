@@ -9,15 +9,21 @@ use InvalidArgumentException;
 use PhpHono\Context;
 use PhpHono\Helper\Cookie;
 use PhpHono\Hono;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Expect;
+use Testo\Test;
 
-final class CookieTest extends TestCase
+#[Test]
+final class CookieTest
 {
     public function testParserPreservesFirstDuplicateAndDecodesSafely(): void
     {
-        self::assertSame(
+        Assert::same(
+            Cookie::parse(
+                'name=Alice%20B; name=ignored; quoted="two words"; plus=a+b; colon:key=yes; bad=%GG; bytes=%FF; empty=; missing; bad name=no',
+            ),
             [
                 'name' => 'Alice B',
                 'quoted' => 'two words',
@@ -27,9 +33,6 @@ final class CookieTest extends TestCase
                 'bytes' => '%FF',
                 'empty' => '',
             ],
-            Cookie::parse(
-                'name=Alice%20B; name=ignored; quoted="two words"; plus=a+b; colon:key=yes; bad=%GG; bytes=%FF; empty=; missing; bad name=no',
-            ),
         );
     }
 
@@ -44,14 +47,14 @@ final class CookieTest extends TestCase
             'httpOnly' => true,
             'sameSite' => 'none',
         ]);
-        self::assertSame(
-            'session=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%3B%20x%3D1; Max-Age=3600; Domain=.example.test; Path=/app; Expires=Thu, 01 Jan 2026 00:00:00 GMT; HttpOnly; Secure; SameSite=None',
+        Assert::same(
             $serialized,
+            'session=%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82%3B%20x%3D1; Max-Age=3600; Domain=.example.test; Path=/app; Expires=Thu, 01 Jan 2026 00:00:00 GMT; HttpOnly; Secure; SameSite=None',
         );
-        self::assertSame('привет; x=1', Cookie::parse(explode(';', $serialized, limit: 2)[0])['session']);
-        self::assertSame('__Host-session=safe; Path=/; Secure', Cookie::serialize('__Host-session', 'safe', [
+        Assert::same(Cookie::parse(explode(';', $serialized, limit: 2)[0])['session'], 'привет; x=1');
+        Assert::same(Cookie::serialize('__Host-session', 'safe', [
             'secure' => true,
-        ]));
+        ]), '__Host-session=safe; Path=/; Secure');
     }
 
     public function testCookiesAppendBeforeAndAfterNextAndDeleteWithMatchingScope(): void
@@ -69,23 +72,20 @@ final class CookieTest extends TestCase
             ['Set-Cookie' => 'handler=3'],
         ));
         $response = $app->request('/', ['headers' => ['Cookie' => 'incoming=hello%20world']]);
-        self::assertSame('["hello world",null]', (string) $response->getBody());
-        self::assertSame(
-            [
-                'before=1; Path=/',
-                'handler=3',
-                'after=2; Path=/',
-                'old=; Max-Age=0; Domain=example.test; Path=/app; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
-            ],
-            $response->getHeader('Set-Cookie'),
-        );
+        Assert::same((string) $response->getBody(), '["hello world",null]');
+        Assert::same($response->getHeader('Set-Cookie'), [
+            'before=1; Path=/',
+            'handler=3',
+            'after=2; Path=/',
+            'old=; Max-Age=0; Domain=example.test; Path=/app; Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+        ]);
     }
 
     /** @param array{domain?: string, path?: string, maxAge?: int, secure?: bool, sameSite?: string} $options */
     #[DataProvider('invalidOptions')]
     public function testInvalidNamesAttributesAndSecurityCombinationsAreRejected(string $name, array $options): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         Cookie::serialize($name, 'safe', $options);
     }
 

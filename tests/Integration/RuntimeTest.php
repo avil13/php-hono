@@ -9,17 +9,38 @@ use PhpHono\Adapter\FrankenPhpWorker;
 use PhpHono\Adapter\Sapi;
 use PhpHono\Hono;
 use PhpHono\HttpException;
-use PHPUnit\Framework\Attributes\BackupGlobals;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Core\Exception\SkipTest;
+use Testo\Expect;
+use Testo\Lifecycle\AfterTest;
+use Testo\Lifecycle\BeforeTest;
+use Testo\Test;
 
 /**
  * SAPI input boundaries and HTTP emission share the isolated server fixture.
  * @mago-expect lint:too-many-methods
  */
-#[BackupGlobals(true)]
-final class RuntimeTest extends TestCase
+#[Test]
+final class RuntimeTest
 {
+    /** @var array{array<array-key, mixed>, array<array-key, mixed>, array<array-key, mixed>, array<array-key, mixed>} */
+    private array $requestGlobals;
+
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[BeforeTest]
+    private function saveRequestGlobals(): void
+    {
+        $this->requestGlobals = [$_SERVER, $_GET, $_POST, $_FILES];
+    }
+
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[AfterTest]
+    private function restoreRequestGlobals(): void
+    {
+        [$_SERVER, $_GET, $_POST, $_FILES] = $this->requestGlobals;
+    }
+
     public function testSapiPreservesRawTargetAndDoesNotTrustForwardedSchemeOrAddress(): void
     {
         $_SERVER = [
@@ -33,15 +54,15 @@ final class RuntimeTest extends TestCase
         ];
         $_GET = ['x' => 'three'];
         $request = Sapi::request();
-        self::assertSame('/a%2Fb?x=one+two&x=three', $request->getRequestTarget());
-        self::assertSame('http', $request->getUri()->getScheme());
-        self::assertSame('127.0.0.1', $request->getServerParams()['REMOTE_ADDR']);
+        Assert::same($request->getRequestTarget(), '/a%2Fb?x=one+two&x=three');
+        Assert::same($request->getUri()->getScheme(), 'http');
+        Assert::same($request->getServerParams()['REMOTE_ADDR'], '127.0.0.1');
     }
 
     public function testMalformedRawPathFailsBeforePsrNormalization(): void
     {
         $_SERVER['REQUEST_URI'] = '/%GG';
-        $this->expectException(HttpException::class);
+        Expect::exception(HttpException::class);
         Sapi::request();
     }
 
@@ -61,11 +82,11 @@ final class RuntimeTest extends TestCase
             'size' => 0,
         ]];
         $request = Sapi::request();
-        self::assertTrue($request->getAttribute('php_hono.multipart_parsed'));
-        self::assertSame(['field' => 'value'], $request->getParsedBody());
+        Assert::true($request->getAttribute('php_hono.multipart_parsed'));
+        Assert::same($request->getParsedBody(), ['field' => 'value']);
         $file = $request->getUploadedFiles()['file'];
-        self::assertInstanceOf(\Psr\Http\Message\UploadedFileInterface::class, $file);
-        self::assertSame(UPLOAD_ERR_NO_FILE, $file->getError());
+        Assert::instanceOf($file, \Psr\Http\Message\UploadedFileInterface::class);
+        Assert::same($file->getError(), UPLOAD_ERR_NO_FILE);
     }
 
     public function testUploadSizeErrorsAre413(): void
@@ -80,31 +101,31 @@ final class RuntimeTest extends TestCase
         ]];
         try {
             Sapi::request();
-            self::fail('Failed uploads must not silently look like empty input.');
+            Assert::fail('Failed uploads must not silently look like empty input.');
         } catch (HttpException $error) {
-            self::assertSame(413, $error->status);
+            Assert::same($error->status, 413);
         }
     }
 
     public function testPostLimitRejectsPhpDiscardedInput(): void
     {
         $limit = ini_parse_quantity((string) ini_get('post_max_size'));
-        self::assertGreaterThan(0, $limit, 'The runtime test configuration needs a positive post_max_size.');
+        Assert::numeric($limit)->greaterThan(0, 'The runtime test configuration needs a positive post_max_size.');
         $_SERVER = ['REQUEST_METHOD' => 'POST', 'REQUEST_URI' => '/', 'CONTENT_LENGTH' => (string) ($limit + 1)];
         try {
             Sapi::request();
-            self::fail('PHP post_max_size overflow must return 413.');
+            Assert::fail('PHP post_max_size overflow must return 413.');
         } catch (HttpException $error) {
-            self::assertSame(413, $error->status);
+            Assert::same($error->status, 413);
         }
     }
 
     public function testWorkerFailsClearlyOutsideFrankenPhp(): void
     {
         if (function_exists('frankenphp_handle_request')) {
-            self::markTestSkipped('This guard is specific to non-FrankenPHP runtimes.');
+            throw new SkipTest('This guard is specific to non-FrankenPHP runtimes.');
         }
-        $this->expectException(RuntimeException::class);
+        Expect::exception(RuntimeException::class);
         FrankenPhpWorker::run(new Hono());
     }
 
@@ -116,14 +137,14 @@ final class RuntimeTest extends TestCase
             $received = '';
             while (!str_contains($received, 'first')) {
                 $chunk = fread($socket, length: 1);
-                self::assertNotFalse($chunk);
-                self::assertNotSame('', $chunk, 'Response must flush before the producer resumes.');
+                Assert::true($chunk !== false);
+                Assert::notSame($chunk, '', 'Response must flush before the producer resumes.');
                 $received .= $chunk;
             }
-            self::assertFileDoesNotExist($server->directory . '/closed');
+            Assert::false(file_exists($server->directory . '/closed'));
             file_put_contents($server->directory . '/continue', data: 'yes');
-            self::assertSame('second', stream_get_contents($socket));
-            self::assertFileExists($server->directory . '/closed');
+            Assert::same(stream_get_contents($socket), 'second');
+            Assert::true(file_exists($server->directory . '/closed'));
         } finally {
             fclose($socket);
             $server->close();
@@ -134,17 +155,17 @@ final class RuntimeTest extends TestCase
     {
         $server = $this->server();
         try {
-            self::assertStringEndsWith("\r\n\r\n", $server->request('/head', 'HEAD'));
+            Assert::string($server->request('/head', 'HEAD'))->endsWith("\r\n\r\n");
             $noContent = $server->request('/no-body');
-            self::assertStringEndsWith("\r\n\r\n", $noContent);
-            self::assertStringNotContainsString('Content-Length:', $noContent);
+            Assert::string($noContent)->endsWith("\r\n\r\n");
+            Assert::string($noContent)->notContains('Content-Length:');
             $reset = $server->request('/reset-content');
-            self::assertStringContainsString('Content-Length: 0', $reset);
-            self::assertStringEndsWith("\r\n\r\n", $reset);
-            self::assertFileDoesNotExist($server->directory . '/started');
+            Assert::string($reset)->contains('Content-Length: 0');
+            Assert::string($reset)->endsWith("\r\n\r\n");
+            Assert::false(file_exists($server->directory . '/started'));
             $response = $server->request('/cookies');
-            self::assertStringContainsString("Set-Cookie: a=1; Path=/\r\nSet-Cookie: b=2; Path=/", $response);
-            self::assertStringEndsWith('ok', $response);
+            Assert::string($response)->contains("Set-Cookie: a=1; Path=/\r\nSet-Cookie: b=2; Path=/");
+            Assert::string($response)->endsWith('ok');
         } finally {
             $server->close();
         }
@@ -155,11 +176,11 @@ final class RuntimeTest extends TestCase
         $server = $this->server();
         try {
             $response = $server->request('/failure');
-            self::assertStringStartsWith('HTTP/1.1 200', $response);
-            self::assertStringEndsWith('first', $response);
-            self::assertStringNotContainsString('Secret', $response);
-            self::assertFileExists($server->directory . '/failed-closed');
-            self::assertSame(RuntimeException::class, file_get_contents($server->directory . '/error'));
+            Assert::string($response)->startsWith('HTTP/1.1 200');
+            Assert::string($response)->endsWith('first');
+            Assert::string($response)->notContains('Secret');
+            Assert::true(file_exists($server->directory . '/failed-closed'));
+            Assert::same(file_get_contents($server->directory . '/error'), RuntimeException::class);
         } finally {
             $server->close();
         }
@@ -170,9 +191,9 @@ final class RuntimeTest extends TestCase
         $server = $this->server();
         try {
             $response = $server->request('/already-sent');
-            self::assertStringEndsWith('prefix', $response);
-            self::assertStringNotContainsString('must not be emitted', $response);
-            self::assertSame(LogicException::class, file_get_contents($server->directory . '/error'));
+            Assert::string($response)->endsWith('prefix');
+            Assert::string($response)->notContains('must not be emitted');
+            Assert::same(file_get_contents($server->directory . '/error'), LogicException::class);
         } finally {
             $server->close();
         }
@@ -181,9 +202,7 @@ final class RuntimeTest extends TestCase
     private function server(): RuntimeServer
     {
         if (str_contains(basename(PHP_BINARY), 'frankenphp')) {
-            self::markTestSkipped(
-                'FrankenPHP php-cli does not support PHP CLI server flags; run with regular PHP CLI.',
-            );
+            throw new SkipTest('FrankenPHP php-cli does not support PHP CLI server flags; run with regular PHP CLI.');
         }
         return new RuntimeServer();
     }

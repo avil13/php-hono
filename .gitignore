@@ -130,18 +130,6 @@ fabric.properties
 # https://plugins.jetbrains.com/plugin/8053-azure-toolkit-for-intellij
 .idea/**/azureSettings.xml
 
-### PHPUnit ###
-# Covers PHPUnit
-# Reference: https://phpunit.de/
-
-# Generated files
-.phpunit.result.cache
-.phpunit.cache
-
-# PHPUnit
-/app/phpunit.xml
-/phpunit.xml
-
 # Build data
 /build/
 
@@ -164,7 +152,7 @@ fabric.properties
 .history
 .ionide
 
-# End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,macos,phpstorm,phpunit
+# End of https://www.toptal.com/developers/gitignore/api/visualstudiocode,macos,phpstorm
 
 # Custom rules (everything added below won't be overriden by 'Generate .gitignore File' if you use 'Update' option)
 
@@ -172,7 +160,6 @@ fabric.properties
 /var/
 /build/
 /coverage/
-/.phpunit.cache/
 /.DS_Store
 /node_modules/
 /docs/.vitepress/cache/

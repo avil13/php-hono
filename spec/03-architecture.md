@@ -21,7 +21,7 @@
 
 - Runtime: `psr/http-message`, `psr/http-factory`, `psr/http-server-handler`, [nyholm/psr7](https://github.com/Nyholm/psr7) как реализация по умолчанию, [nyholm/psr7-server](https://github.com/Nyholm/psr7-server) для SAPI request creation.
 - В MVP при T21 добавить `psr/http-server-middleware` для bridge. Ядро принимает PSR interfaces, фабрики можно передать явно; обязательного container/service discovery нет. Пользовательский PSR-11 container может собирать handlers в bootstrap: framework получает готовые callable, поэтому `psr/container` не нужен ядру как runtime dependency. Для проверки такого bootstrap добавить интерфейс как dev dependency. Сторонние пакеты для integration tests также устанавливаются как dev dependencies.
-- Dev: PHPUnit, PHPStan с `level: max`, Mago **1.59.0** для formatter/linter и `psr/container` для bootstrap fixture. У Mago проверены исходники стабильного тега и поддержка target PHP 8.5; установку бинарника, профиль и smoke на PHP 8.5 подтвердить в T01. Остальные стабильные версии выбрать и закрепить в T01. Mago analyzer не дублирует обязательную проверку типов PHPStan.
+- Dev: Testo, PHPStan с `level: max`, Mago **1.59.0** для formatter/linter и `psr/container` для bootstrap fixture. У Mago проверены исходники стабильного тега и поддержка target PHP 8.5; установку бинарника, профиль и smoke на PHP 8.5 подтвердить в T01. Остальные стабильные версии выбрать и закрепить в T01. Mago analyzer не дублирует обязательную проверку типов PHPStan.
 - JSON/PCRE нужны ядру; `ext-fileinfo` — static serving, `ext-zlib` — optional compress. Особые расширения и версия FrankenPHP проверяются в соответствующих задачах, они не требуются для запуска MVP.
 - Node и upstream checkout нужны только разработчикам для обновления fixtures, не пользователям Composer-пакета.
 
@@ -151,7 +151,7 @@ JS harness исполняет маленькие эквивалентные пр
 
 ## CI и производительность
 
-Обязательная CI-ветка — PHP 8.5; будущие PHP minor добавлять после проверки. Команды: Composer validate/install/audit, **Mago `fmt --check` и `lint`**, PHPStan `level: max`, PHPUnit; PSR adapter integration и pinned conformance запускаются воспроизводимо. Linux/FPM проверяется в CI, локальная разработка допустима на macOS.
+Обязательная CI-ветка — PHP 8.5; будущие PHP minor добавлять после проверки. Команды: Composer validate/install/audit, **Mago `fmt --check` и `lint`**, PHPStan `level: max`, Testo; PSR adapter integration и pinned conformance запускаются воспроизводимо. Linux/FPM проверяется в CI, локальная разработка допустима на macOS.
 
 Mago закреплён exact Composer constraint/lock и `mago.toml` (`php-version = "8.5"`, запрет version drift). Default lint rules дополняются strict-types/strict-behavior/no-eval/no-global/no-variable-variable; `minimum-fail-level = "warning"` блокирует warnings и errors. Конкретные suppressions адресные, с объяснением; общий baseline для скрытия нарушений нового кода не используется. Не включать все правила через `--pedantic` без оценки их применимости. Versioned config, команды и ограничения выбранного релиза описаны в [руководстве разработки](../docs/ru/development.md).
 

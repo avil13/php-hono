@@ -9,6 +9,6 @@
 - PSR-15 bridge с восстановлением request view; интеграции middlewares/uuid и middlewares/response-time.
 - Cookies, CORS, secure headers, request ID, logger, body limits, Basic/Bearer auth, CSRF, ETag, gzip, static files, opt-in 405 и trailing slash.
 - SAPI/FPM, deferred streaming/SSE и FrankenPHP worker adapter.
-- Mago 1.59.0, PHPStan max, PHPUnit, staged snapshot pre-commit, CI и pinned upstream fixtures.
+- Mago 1.59.0, PHPStan max, Testo, staged snapshot pre-commit, CI и pinned upstream fixtures.
 
 Версия 0.1 отдельно не выпускалась. [Миграция с проектного API](docs/ru/migration.md) перечисляет окончательные имена и ограничения. SemVer применяется к документированному API после выпуска 1.0; Internal-классы, benchmark/test tooling и внутренние методы не входят в стабильный контракт.

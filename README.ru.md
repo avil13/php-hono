@@ -52,6 +52,6 @@ npm run docs:dev
 
 Для production-сборки выполните `npm run docs:build`, затем `npm run docs:preview`. Workflow GitHub Actions и подготовка первой публикации описаны в [руководстве разработки](docs/ru/development.md#сайт-документации-и-github-pages).
 
-Проверки: Mago **1.59.0** (format + строгий lint), PHPStan **max**, PHPUnit; offline fixtures настоящего Hono **4.13.16** на закреплённом commit. Node используется для сайта документации, регенерации fixtures и вспомогательных HTTP-прогонов; PHP-библиотеке он не требуется.
+Проверки: Mago **1.59.0** (format + строгий lint), PHPStan **max**, Testo; offline fixtures настоящего Hono **4.13.16** на закреплённом commit. Node используется для сайта документации, регенерации fixtures и вспомогательных HTTP-прогонов; PHP-библиотеке он не требуется.
 
 Лицензия [MIT](LICENSE); сведения об upstream — [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).

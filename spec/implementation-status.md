@@ -4,6 +4,8 @@
 
 [Машиночитаемый отчёт](verification-2026-11-10.json) содержит версии, source fingerprint и результаты HTTP-прогонов. Исторические оценки сохранены в roadmap; они не подменяют фактические результаты проверок.
 
+Текущий `composer test` использует Testo. Ниже сохранены результаты исторической приёмки.
+
 ## Проверки
 
 - `composer validate --strict`, `composer audit --locked`, `composer check` прошли на **PHP 8.5.12**. Mago **1.59.0**: форматирование корректно, warnings/errors отсутствуют; help-подсказки не блокируют выбранный профиль. PHPStan **max**, включая examples/benchmarks/tools, проходит без общего baseline.

@@ -52,6 +52,6 @@ npm run docs:dev
 
 For a production build, run `npm run docs:build`, then `npm run docs:preview`. See [documentation publishing](docs/en/development.md#documentation-site-and-github-pages) for the GitHub Actions workflow and first-deployment setup.
 
-Checks use Mago **1.59.0** for formatting and strict linting, PHPStan at **max** level, and PHPUnit. Offline fixtures are generated from real Hono **4.13.16** at a pinned commit. Node is used for the documentation site, fixture regeneration, and auxiliary HTTP checks; the PHP library does not require it.
+Checks use Mago **1.59.0** for formatting and strict linting, PHPStan at **max** level, and Testo. Offline fixtures are generated from real Hono **4.13.16** at a pinned commit. Node is used for the documentation site, fixture regeneration, and auxiliary HTTP checks; the PHP library does not require it.
 
 Licensed under [MIT](LICENSE). Upstream attribution is recorded in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md).

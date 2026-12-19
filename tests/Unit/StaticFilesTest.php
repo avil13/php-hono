@@ -4,20 +4,26 @@ declare(strict_types=1);
 
 namespace PhpHono\Tests\Unit;
 
+use JMac\Testing\Double;
 use PhpHono\Hono;
 use PhpHono\Middleware\StaticFiles;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamFactoryInterface;
-use Psr\Http\Message\StreamInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Lifecycle\AfterTest;
+use Testo\Lifecycle\BeforeTest;
+use Testo\Test;
 
-final class StaticFilesTest extends TestCase
+#[Test]
+final class StaticFilesTest
 {
     private string $root;
     private string $outside;
 
-    protected function setUp(): void
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[BeforeTest]
+    private function setUp(): void
     {
         $this->root = sys_get_temp_dir() . '/php-hono-static-' . bin2hex(random_bytes(8));
         $this->outside = $this->root . '-private.txt';
@@ -29,7 +35,9 @@ final class StaticFilesTest extends TestCase
         symlink($this->root . '/hello.txt', $this->root . '/inside.txt');
     }
 
-    protected function tearDown(): void
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[AfterTest]
+    private function tearDown(): void
     {
         foreach (['hello.txt', 'escape.txt', 'inside.txt'] as $file) {
             unlink($this->root . '/' . $file);
@@ -44,37 +52,37 @@ final class StaticFilesTest extends TestCase
         $app = new Hono();
         $app->use('*', new StaticFiles($this->root, '/static'));
         $response = $app->request('/static/hello.txt');
-        self::assertSame(200, $response->getStatusCode());
-        self::assertSame('public content', (string) $response->getBody());
-        self::assertSame('14', $response->getHeaderLine('Content-Length'));
-        self::assertSame('text/plain', $response->getHeaderLine('Content-Type'));
+        Assert::same($response->getStatusCode(), 200);
+        Assert::same((string) $response->getBody(), 'public content');
+        Assert::same($response->getHeaderLine('Content-Length'), '14');
+        Assert::same($response->getHeaderLine('Content-Type'), 'text/plain');
         $head = $app->request('/static/hello.txt', ['method' => 'HEAD']);
-        self::assertSame(200, $head->getStatusCode());
-        self::assertSame('', (string) $head->getBody());
-        self::assertSame('14', $head->getHeaderLine('Content-Length'));
-        self::assertSame($response->getHeaderLine('Last-Modified'), $head->getHeaderLine('Last-Modified'));
-        self::assertSame('public content', (string) $app->request('/static/inside.txt')->getBody());
+        Assert::same($head->getStatusCode(), 200);
+        Assert::same((string) $head->getBody(), '');
+        Assert::same($head->getHeaderLine('Content-Length'), '14');
+        Assert::same($head->getHeaderLine('Last-Modified'), $response->getHeaderLine('Last-Modified'));
+        Assert::same((string) $app->request('/static/inside.txt')->getBody(), 'public content');
         $response->getBody()->close();
-        self::assertFalse($response->getBody()->isReadable());
+        Assert::false($response->getBody()->isReadable());
     }
 
     public function testStreamFactoryFailureClosesTheOpenedFile(): void
     {
         $opened = null;
-        $streams = $this->createMock(StreamFactoryInterface::class);
+        $streams = Double::for(StreamFactoryInterface::class);
         $streams
-            ->expects(self::once())
-            ->method('createStreamFromResource')
-            ->willReturnCallback(static function ($resource) use (&$opened): StreamInterface {
-                $opened = $resource;
+            ->expects('createStreamFromResource')
+            ->times(1)
+            ->resolves(static function (mixed ...$arguments) use (&$opened): never {
+                $opened = $arguments[0];
                 throw new RuntimeException('Stream factory failed');
             });
         $app = new Hono();
         $app->use('*', new StaticFiles($this->root, streams: $streams));
         $response = $app->request('/hello.txt');
-        self::assertSame(500, $response->getStatusCode());
-        self::assertSame('resource (closed)', gettype($opened));
-        self::assertSame('Internal Server Error', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 500);
+        Assert::same(gettype($opened), 'resource (closed)');
+        Assert::same((string) $response->getBody(), 'Internal Server Error');
     }
 
     /** @return iterable<string, array{string, string, int}> */
@@ -100,7 +108,7 @@ final class StaticFilesTest extends TestCase
         $app = new Hono();
         $app->use('*', new StaticFiles($this->root, '/static'));
         $response = $app->request($path, ['method' => $method]);
-        self::assertSame($expectedStatus, $response->getStatusCode());
-        self::assertStringNotContainsString('PRIVATE CONTENT', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), $expectedStatus);
+        Assert::string((string) $response->getBody())->notContains('PRIVATE CONTENT');
     }
 }

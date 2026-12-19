@@ -16,7 +16,7 @@
 | Body | JSON/text/urlencoded; multipart из PSR/SAPI с ограничениями | Укрепление текущего контракта | Полный raw multipart parser и `dot:true` |
 | Middleware | Validator, bodyLimit, cookies, CORS, secureHeaders, logger, requestId | Basic/Bearer, CSRF, ETag, compress, 405, trailing slash | JWT/JWK, IP restriction, cache, timeout, context-storage и остальные |
 | Runtime | PHP-FPM, CLI server, запрос в памяти | FrankenPHP worker, streaming/SSE | RoadRunner, Swoole, ReactPHP, serverless |
-| DX | Composer, PHPDoc, examples, PHPUnit, PHPStan max, Mago format/lint со строгими правилами, read-only pre-commit и CI | Стабильный API и migration guide | TS RPC, SSG, OpenAPI/client generator |
+| DX | Composer, PHPDoc, examples, Testo, PHPStan max, Mago format/lint со строгими правилами, read-only pre-commit и CI | Стабильный API и migration guide | TS RPC, SSG, OpenAPI/client generator |
 
 ## Проект публичного API
 

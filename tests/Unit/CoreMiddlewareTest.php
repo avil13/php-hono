@@ -13,9 +13,11 @@ use PhpHono\Middleware\Logger;
 use PhpHono\Middleware\RequestId;
 use PhpHono\Middleware\SecureHeaders;
 use PhpHono\Middleware\Validator;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Expect;
+use Testo\Test;
 use Throwable;
 
 /**
@@ -23,7 +25,8 @@ use Throwable;
  *
  * @mago-expect lint:too-many-methods
  */
-final class CoreMiddlewareTest extends TestCase
+#[Test]
+final class CoreMiddlewareTest
 {
     public function testValidatorNormalizesQueryAndStoresTransformedData(): void
     {
@@ -38,8 +41,8 @@ final class CoreMiddlewareTest extends TestCase
             static fn(Context $c): ResponseInterface => $c->json($c->req->valid('query')),
         );
         $response = $app->request('/?tag=a&tag=b&single=x&literal.key=y');
-        self::assertSame(['tag' => ['a', 'b'], 'single' => 'x', 'literal.key' => 'y'], $seen);
-        self::assertSame('{"normalized":true}', (string) $response->getBody());
+        Assert::same($seen, ['tag' => ['a', 'b'], 'single' => 'x', 'literal.key' => 'y']);
+        Assert::same((string) $response->getBody(), '{"normalized":true}');
     }
 
     public function testValidatorCanShortCircuitAndPreservesParsingErrors(): void
@@ -54,22 +57,22 @@ final class CoreMiddlewareTest extends TestCase
                 return $c->text('unreachable');
             },
         );
-        self::assertSame(
-            422,
+        Assert::same(
             $app->request('/', [
                 'method' => 'POST',
                 'body' => '{}',
                 'headers' => ['Content-Type' => 'application/json'],
             ])->getStatusCode(),
+            422,
         );
-        self::assertFalse($called);
-        self::assertSame(
-            400,
+        Assert::false($called);
+        Assert::same(
             $app->request('/', [
                 'method' => 'POST',
                 'body' => '{',
                 'headers' => ['Content-Type' => 'application/json'],
             ])->getStatusCode(),
+            400,
         );
     }
 
@@ -83,21 +86,21 @@ final class CoreMiddlewareTest extends TestCase
                 static fn(Context $c): ResponseInterface => $c->text('ok'),
             );
             foreach ([[$type, $type], $type . ', ' . $type] as $ambiguous) {
-                self::assertSame(
-                    400,
+                Assert::same(
                     $app->request('/', [
                         'method' => 'POST',
                         'headers' => ['Content-Type' => $ambiguous],
                     ])->getStatusCode(),
+                    400,
                 );
             }
-            self::assertSame(
-                200,
+            Assert::same(
                 $app->request('/', [
                     'method' => 'POST',
                     'body' => '{}',
                     'headers' => ['Content-Type' => $type . '; note="a,b"'],
                 ])->getStatusCode(),
+                200,
             );
         }
     }
@@ -126,14 +129,11 @@ final class CoreMiddlewareTest extends TestCase
             'body' => 'a=1&a=2',
             'headers' => ['Content-Type' => 'application/x-www-form-urlencoded', 'Cookie' => 'name=Alice%20B'],
         ]);
-        self::assertStringContainsString('"json":[]', (string) $response->getBody());
-        self::assertStringContainsString('"form":{"a":["1","2"]}', (string) $response->getBody());
-        self::assertStringContainsString('"cookie":{"name":"Alice B"}', (string) $response->getBody());
-        self::assertStringContainsString('"param":{"id":"42"}', (string) $response->getBody());
-        self::assertStringContainsString(
-            '"content-type":"application/x-www-form-urlencoded"',
-            (string) $response->getBody(),
-        );
+        Assert::string((string) $response->getBody())->contains('"json":[]');
+        Assert::string((string) $response->getBody())->contains('"form":{"a":["1","2"]}');
+        Assert::string((string) $response->getBody())->contains('"cookie":{"name":"Alice B"}');
+        Assert::string((string) $response->getBody())->contains('"param":{"id":"42"}');
+        Assert::string((string) $response->getBody())->contains('"content-type":"application/x-www-form-urlencoded"');
     }
 
     public function testBodyLimitMeasuresActualBodyAndCannotRaiseApplicationLimit(): void
@@ -142,15 +142,15 @@ final class CoreMiddlewareTest extends TestCase
         $app->use('*', new BodyLimit(100));
         $app->post('/', static fn(Context $c): ResponseInterface => $c->text('ignored body'));
         foreach ([[], ['Content-Length' => '1'], ['Content-Length' => '999999999999999999999999999']] as $headers) {
-            self::assertSame(
-                413,
+            Assert::same(
                 $app->request('/', ['method' => 'POST', 'body' => 'four', 'headers' => $headers])->getStatusCode(),
+                413,
             );
         }
-        self::assertSame(200, $app->request('/', ['method' => 'POST', 'body' => '123'])->getStatusCode());
-        self::assertSame(
-            400,
+        Assert::same($app->request('/', ['method' => 'POST', 'body' => '123'])->getStatusCode(), 200);
+        Assert::same(
             $app->request('/', ['method' => 'POST', 'headers' => ['Content-Length' => '3,3']])->getStatusCode(),
+            400,
         );
     }
 
@@ -161,10 +161,10 @@ final class CoreMiddlewareTest extends TestCase
             'tooLarge' => true,
         ], 413)));
         $app->post('/', static fn(Context $c): ResponseInterface => $c->text($c->req->text()));
-        self::assertSame(200, $app->request('/', ['method' => 'POST'])->getStatusCode());
+        Assert::same($app->request('/', ['method' => 'POST'])->getStatusCode(), 200);
         $response = $app->request('/', ['method' => 'POST', 'body' => '1']);
-        self::assertSame(413, $response->getStatusCode());
-        self::assertSame('{"tooLarge":true}', (string) $response->getBody());
+        Assert::same($response->getStatusCode(), 413);
+        Assert::same((string) $response->getBody(), '{"tooLarge":true}');
     }
 
     public function testCorsPreflightUsesConfiguredPolicyAndDoesNotRunRoute(): void
@@ -183,24 +183,24 @@ final class CoreMiddlewareTest extends TestCase
                 'Access-Control-Request-Headers' => 'X-Token, Content-Type',
             ],
         ]);
-        self::assertSame(204, $response->getStatusCode());
-        self::assertSame('', (string) $response->getBody());
-        self::assertFalse($response->hasHeader('Content-Type'));
-        self::assertFalse($response->hasHeader('Content-Length'));
-        self::assertSame('https://client.test', $response->getHeaderLine('Access-Control-Allow-Origin'));
-        self::assertSame('true', $response->getHeaderLine('Access-Control-Allow-Credentials'));
-        self::assertStringContainsString('QUERY', $response->getHeaderLine('Access-Control-Allow-Methods'));
-        self::assertSame('X-Token,Content-Type', $response->getHeaderLine('Access-Control-Allow-Headers'));
-        self::assertSame('Origin, Access-Control-Request-Headers', $response->getHeaderLine('Vary'));
-        self::assertSame('600', $response->getHeaderLine('Access-Control-Max-Age'));
-        self::assertSame(
-            204,
+        Assert::same($response->getStatusCode(), 204);
+        Assert::same((string) $response->getBody(), '');
+        Assert::false($response->hasHeader('Content-Type'));
+        Assert::false($response->hasHeader('Content-Length'));
+        Assert::same($response->getHeaderLine('Access-Control-Allow-Origin'), 'https://client.test');
+        Assert::same($response->getHeaderLine('Access-Control-Allow-Credentials'), 'true');
+        Assert::string($response->getHeaderLine('Access-Control-Allow-Methods'))->contains('QUERY');
+        Assert::same($response->getHeaderLine('Access-Control-Allow-Headers'), 'X-Token,Content-Type');
+        Assert::same($response->getHeaderLine('Vary'), 'Origin, Access-Control-Request-Headers');
+        Assert::same($response->getHeaderLine('Access-Control-Max-Age'), '600');
+        Assert::same(
             $app->request('/', [
                 'method' => 'options',
                 'headers' => ['Origin' => 'https://client.test', 'Access-Control-Request-Method' => 'GET'],
             ])->getStatusCode(),
+            204,
         );
-        self::assertSame('ordinary options', (string) $app->request('/', ['method' => 'OPTIONS'])->getBody());
+        Assert::same((string) $app->request('/', ['method' => 'OPTIONS'])->getBody(), 'ordinary options');
     }
 
     public function testCorsAppliesOnErrorsAndReplacesConflictingEndpointPolicy(): void
@@ -217,21 +217,21 @@ final class CoreMiddlewareTest extends TestCase
             throw new RuntimeException('private');
         });
         $allowed = $app->request('/', ['headers' => ['Origin' => 'https://client.test']]);
-        self::assertSame('Accept-Encoding, origin', $allowed->getHeaderLine('Vary'));
-        self::assertSame(['a=1', 'b=2'], $allowed->getHeader('Set-Cookie'));
-        self::assertFalse($allowed->hasHeader('Access-Control-Allow-Credentials'));
-        self::assertFalse($app->request('/', ['headers' => ['Origin' => 'https://other.test']])->hasHeader(
+        Assert::same($allowed->getHeaderLine('Vary'), 'Accept-Encoding, origin');
+        Assert::same($allowed->getHeader('Set-Cookie'), ['a=1', 'b=2']);
+        Assert::false($allowed->hasHeader('Access-Control-Allow-Credentials'));
+        Assert::false($app->request('/', ['headers' => ['Origin' => 'https://other.test']])->hasHeader(
             'Access-Control-Allow-Origin',
         ));
-        self::assertFalse($app->request('/')->hasHeader('Access-Control-Allow-Origin'));
+        Assert::false($app->request('/')->hasHeader('Access-Control-Allow-Origin'));
         $error = $app->request('/error', ['headers' => ['Origin' => 'https://client.test']]);
-        self::assertSame(500, $error->getStatusCode());
-        self::assertSame('https://client.test', $error->getHeaderLine('Access-Control-Allow-Origin'));
+        Assert::same($error->getStatusCode(), 500);
+        Assert::same($error->getHeaderLine('Access-Control-Allow-Origin'), 'https://client.test');
     }
 
     public function testCorsRejectsWildcardCredentials(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         new Cors(credentials: true);
     }
 
@@ -242,14 +242,13 @@ final class CoreMiddlewareTest extends TestCase
             ? $origin
             : null));
         $app->get('/', static fn(Context $c): ResponseInterface => $c->text('ok'));
-        self::assertSame(
-            'https://client.test',
+        Assert::same(
             $app->request('/', ['headers' => ['Origin' => 'https://client.test']])->getHeaderLine(
                 'Access-Control-Allow-Origin',
             ),
+            'https://client.test',
         );
-        self::assertSame(
-            400,
+        Assert::same(
             $app->request('/', [
                 'method' => 'OPTIONS',
                 'headers' => [
@@ -258,6 +257,7 @@ final class CoreMiddlewareTest extends TestCase
                     'Access-Control-Request-Headers' => 'Invalid Name',
                 ],
             ])->getStatusCode(),
+            400,
         );
     }
 
@@ -273,12 +273,12 @@ final class CoreMiddlewareTest extends TestCase
             'Set-Cookie' => ['a=1', 'b=2'],
         ]));
         $response = $app->request('/');
-        self::assertSame('nosniff', $response->getHeaderLine('X-Content-Type-Options'));
-        self::assertSame("default-src 'self'", $response->getHeaderLine('Content-Security-Policy'));
-        self::assertFalse($response->hasHeader('X-Frame-Options'));
-        self::assertFalse($response->hasHeader('X-Powered-By'));
-        self::assertSame(['a=1', 'b=2'], $response->getHeader('Set-Cookie'));
-        self::assertSame('no-referrer', $app->request('/missing')->getHeaderLine('Referrer-Policy'));
+        Assert::same($response->getHeaderLine('X-Content-Type-Options'), 'nosniff');
+        Assert::same($response->getHeaderLine('Content-Security-Policy'), "default-src 'self'");
+        Assert::false($response->hasHeader('X-Frame-Options'));
+        Assert::false($response->hasHeader('X-Powered-By'));
+        Assert::same($response->getHeader('Set-Cookie'), ['a=1', 'b=2']);
+        Assert::same($app->request('/missing')->getHeaderLine('Referrer-Policy'), 'no-referrer');
     }
 
     public function testRequestIdValidatesAndIsolatesRequestValues(): void
@@ -287,17 +287,17 @@ final class CoreMiddlewareTest extends TestCase
         $app->use('*', new RequestId());
         $app->get('/', static fn(Context $c): ResponseInterface => $c->json($c->get('requestId')));
         $valid = $app->request('/', ['headers' => ['X-Request-Id' => 'abc_123-xyz=']]);
-        self::assertSame('abc_123-xyz=', $valid->getHeaderLine('X-Request-Id'));
-        self::assertSame('"abc_123-xyz="', (string) $valid->getBody());
+        Assert::same($valid->getHeaderLine('X-Request-Id'), 'abc_123-xyz=');
+        Assert::same((string) $valid->getBody(), '"abc_123-xyz="');
         $ids = [];
         foreach (['unsafe value', str_repeat('a', times: 256), ''] as $incoming) {
             $response = $app->request('/', ['headers' => ['X-Request-Id' => $incoming]]);
             $id = $response->getHeaderLine('X-Request-Id');
-            self::assertMatchesRegularExpression('/^[a-f0-9]{32}$/D', $id);
-            self::assertSame('"' . $id . '"', (string) $response->getBody());
+            Assert::string($id)->matchesRegex('/^[a-f0-9]{32}$/D');
+            Assert::same((string) $response->getBody(), '"' . $id . '"');
             $ids[] = $id;
         }
-        self::assertCount(3, array_unique($ids));
+        Assert::count(array_unique($ids), 3);
     }
 
     public function testLoggerRecordsResponseWithoutQueryAndSurvivesBrokenSinks(): void
@@ -318,15 +318,15 @@ final class CoreMiddlewareTest extends TestCase
             'X-Request-Id' => 'trace-id',
             'Authorization' => 'Bearer private',
         ]]);
-        self::assertSame(404, $response->getStatusCode());
-        self::assertSame('GET', $entries[0]['method']);
-        self::assertSame('/missing', $entries[0]['path']);
-        self::assertSame(404, $entries[0]['status']);
-        self::assertSame('trace-id', $entries[0]['requestId']);
-        self::assertGreaterThanOrEqual(0.0, $entries[0]['durationMs']);
-        self::assertCount(5, $entries[0]);
+        Assert::same($response->getStatusCode(), 404);
+        Assert::same($entries[0]['method'], 'GET');
+        Assert::same($entries[0]['path'], '/missing');
+        Assert::same($entries[0]['status'], 404);
+        Assert::same($entries[0]['requestId'], 'trace-id');
+        Assert::numeric($entries[0]['durationMs'])->greaterThanOrEqual(0.0);
+        Assert::count($entries[0], 5);
         $app->request('/error');
-        self::assertSame(500, $entries[1]['status']);
+        Assert::same($entries[1]['status'], 500);
 
         $failures = 0;
         $broken = new Hono();
@@ -340,7 +340,7 @@ final class CoreMiddlewareTest extends TestCase
             }),
         );
         $broken->get('/', static fn(Context $c): ResponseInterface => $c->text('unaffected'));
-        self::assertSame('unaffected', (string) $broken->request('/')->getBody());
-        self::assertSame(1, $failures);
+        Assert::same((string) $broken->request('/')->getBody(), 'unaffected');
+        Assert::same($failures, 1);
     }
 }

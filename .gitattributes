@@ -8,7 +8,7 @@
 /tools export-ignore
 /mago.toml export-ignore
 /phpstan.neon.dist export-ignore
-/phpunit.xml export-ignore
+/testo.php export-ignore
 /vendor export-ignore
 /var export-ignore
 /build export-ignore

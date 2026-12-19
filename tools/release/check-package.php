@@ -22,7 +22,7 @@ try {
     Process::run($root, [...$composer, 'archive', '--format=zip', '--dir=build', '--file=php-hono-' . $version]);
     $archive = $root . '/build/php-hono-' . $version . '.zip';
     $files = array_filter(explode("\n", trim(Process::run($root, ['unzip', '-Z1', $archive]))));
-    $forbidden = '~^(?:vendor|node_modules|docs/\.vitepress|var|build|coverage|tests|spec|tools|benchmarks|\.git|\.github|\.githooks)(?:/|$)|^(?:package\.json|package-lock\.json|mago\.toml|phpstan\.neon\.dist|phpunit\.xml|composer\.lock|AGENTS\.md|\.DS_Store)$~D';
+    $forbidden = '~^(?:vendor|node_modules|docs/\.vitepress|var|build|coverage|tests|spec|tools|benchmarks|\.git|\.github|\.githooks)(?:/|$)|^(?:package\.json|package-lock\.json|mago\.toml|phpstan\.neon\.dist|testo\.php|composer\.lock|AGENTS\.md|\.DS_Store)$~D';
     foreach ($files as $file) {
         if (preg_match($forbidden, $file) === 1) {
             throw new RuntimeException('Development or generated file leaked into package: ' . $file);

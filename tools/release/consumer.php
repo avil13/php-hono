@@ -32,7 +32,7 @@ if (
     throw new RuntimeException('Standalone consumer routing/JSON/PSR-15 smoke failed.');
 }
 foreach ([
-    'PHPUnit\\Framework\\TestCase',
+    'Testo\\Test',
     'PHPStan\\Analyser\\Analyser',
     'GuzzleHttp\\Psr7\\HttpFactory',
 ] as $developmentClass) {

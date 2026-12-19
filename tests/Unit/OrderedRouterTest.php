@@ -9,15 +9,18 @@ use LogicException;
 use PhpHono\HttpException;
 use PhpHono\Router\OrderedRouter;
 use PhpHono\Router\RouteMatch;
-use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Testo\Assert;
+use Testo\Data\DataProvider;
+use Testo\Expect;
+use Testo\Test;
 
 /**
  * Each test describes an independent boundary of the router contract.
  * @mago-expect lint:too-many-methods
  */
-final class OrderedRouterTest extends TestCase
+#[Test]
+final class OrderedRouterTest
 {
     public function testAllMatchingHandlersKeepRegistrationOrderAndTheirOwnParameters(): void
     {
@@ -30,12 +33,14 @@ final class OrderedRouterTest extends TestCase
 
         $matches = $router->match('GET', '/users/me');
 
-        self::assertSame(
-            ['global', 'dynamic', 'static', 'duplicate'],
-            array_map(static fn(RouteMatch $match): mixed => ($match->handler)(), $matches),
-        );
-        self::assertSame([[], ['id' => 'me'], [], []], array_column($matches, 'params'));
-        self::assertSame(['source' => 'dynamic'], $matches[1]->metadata);
+        Assert::same(array_map(static fn(RouteMatch $match): mixed => ($match->handler)(), $matches), [
+            'global',
+            'dynamic',
+            'static',
+            'duplicate',
+        ]);
+        Assert::same(array_column($matches, 'params'), [[], ['id' => 'me'], [], []]);
+        Assert::same($matches[1]->metadata, ['source' => 'dynamic']);
     }
 
     /** @return iterable<string, array{string, string, ?array<string, string>}> */
@@ -72,9 +77,9 @@ final class OrderedRouterTest extends TestCase
         $router = new OrderedRouter();
         $router->add('GET', $pattern, static fn(): null => null);
         $matches = $router->match('GET', $path);
-        self::assertCount($params === null ? 0 : 1, $matches);
+        Assert::count($matches, $params === null ? 0 : 1);
         if ($params !== null) {
-            self::assertSame($params, $matches[0]->params);
+            Assert::same($matches[0]->params, $params);
         }
     }
 
@@ -108,7 +113,7 @@ final class OrderedRouterTest extends TestCase
     public function testUnsupportedPatternsFailAtRegistration(string $path): void
     {
         $router = new OrderedRouter();
-        $this->expectException(InvalidArgumentException::class);
+        Expect::exception(InvalidArgumentException::class);
         $router->add('GET', $path, static fn(): null => null);
     }
 
@@ -116,20 +121,20 @@ final class OrderedRouterTest extends TestCase
     {
         $strict = new OrderedRouter();
         $strict->add('GET', '/a', static fn(): null => null);
-        self::assertCount(0, $strict->match('GET', '/a/'));
+        Assert::count($strict->match('GET', '/a/'), 0);
 
         $loose = new OrderedRouter(strict: false);
         $loose->add('GET', '/a', static fn(): null => null);
-        self::assertCount(1, $loose->match('GET', '/a/'));
-        self::assertCount(0, $loose->match('GET', '/a//'));
+        Assert::count($loose->match('GET', '/a/'), 1);
+        Assert::count($loose->match('GET', '/a//'), 0);
     }
 
     public function testFirstMatchFreezesRegistrationEvenWhenNothingMatches(): void
     {
         $router = new OrderedRouter();
-        self::assertSame([], $router->match('GET', '/missing'));
-        self::assertTrue($router->isFrozen());
-        $this->expectException(LogicException::class);
+        Assert::same($router->match('GET', '/missing'), []);
+        Assert::true($router->isFrozen());
+        Expect::exception(LogicException::class);
         $router->add('GET', '/later', static fn(): null => null);
     }
 
@@ -146,15 +151,14 @@ final class OrderedRouterTest extends TestCase
     public function testMalformedPathIsBadRequest(string $path): void
     {
         $router = new OrderedRouter();
-        $this->expectException(HttpException::class);
+        Expect::exception(HttpException::class);
         $router->match('GET', $path);
     }
 
     public function testPathLengthIsBounded(): void
     {
         $router = new OrderedRouter(pathLimit: 8);
-        $this->expectException(HttpException::class);
-        $this->expectExceptionMessage('URI Too Long');
+        Expect::exception(HttpException::class)->withMessageContaining('URI Too Long');
         $router->match('GET', '/12345678');
     }
 
@@ -162,8 +166,7 @@ final class OrderedRouterTest extends TestCase
     {
         $router = new OrderedRouter(matchLimit: 20);
         $router->add('GET', '/:value{(?:a|aa)+b}', static fn(): null => null);
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Route matching failed');
+        Expect::exception(RuntimeException::class)->withMessageContaining('Route matching failed');
         $router->match('GET', '/' . str_repeat('a', times: 100) . 'b');
     }
 }

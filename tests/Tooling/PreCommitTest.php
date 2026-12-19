@@ -4,18 +4,26 @@ declare(strict_types=1);
 
 namespace PhpHono\Tests\Tooling;
 
-use PHPUnit\Framework\TestCase;
+use Testo\Assert;
+use Testo\Lifecycle\AfterTest;
+use Testo\Lifecycle\BeforeTest;
+use Testo\Test;
 
-final class PreCommitTest extends TestCase
+#[Test]
+final class PreCommitTest
 {
     private Repository $repository;
 
-    protected function setUp(): void
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[BeforeTest]
+    private function setUp(): void
     {
         $this->repository = new Repository();
     }
 
-    protected function tearDown(): void
+    // @phpstan-ignore method.unused (Invoked by Testo.)
+    #[AfterTest]
+    private function tearDown(): void
     {
         $this->repository->remove();
     }
@@ -27,19 +35,19 @@ final class PreCommitTest extends TestCase
         $repo->run(['git', 'add', 'src/example.php']);
         $repo->write('src/example.php', '<?php // repaired, not staged');
         $before = file_get_contents($repo->path . '/.git/index');
-        self::assertNotSame(0, $repo->check()['code']);
-        self::assertSame($before, file_get_contents($repo->path . '/.git/index'));
-        self::assertSame('<?php // repaired, not staged', file_get_contents($repo->path . '/src/example.php'));
-        self::assertSame([], glob($repo->path . '/tmp/*'));
+        Assert::notSame($repo->check()['code'], 0);
+        Assert::same(file_get_contents($repo->path . '/.git/index'), $before);
+        Assert::same(file_get_contents($repo->path . '/src/example.php'), '<?php // repaired, not staged');
+        Assert::same(glob($repo->path . '/tmp/*'), []);
 
         $repo->run(['git', 'add', 'src/example.php']);
         $repo->write('src/example.php', '<?php // BAD, not staged');
         $before = file_get_contents($repo->path . '/.git/index');
         $result = $repo->check();
-        self::assertSame(0, $result['code'], $result['output']);
-        self::assertSame($before, file_get_contents($repo->path . '/.git/index'));
-        self::assertSame('<?php // BAD, not staged', file_get_contents($repo->path . '/src/example.php'));
-        self::assertSame([], glob($repo->path . '/tmp/*'));
+        Assert::same($result['code'], 0, $result['output']);
+        Assert::same(file_get_contents($repo->path . '/.git/index'), $before);
+        Assert::same(file_get_contents($repo->path . '/src/example.php'), '<?php // BAD, not staged');
+        Assert::same(glob($repo->path . '/tmp/*'), []);
     }
 
     public function testStagedConfigRenameDeletionAndPathsWithSpaces(): void
@@ -50,13 +58,13 @@ final class PreCommitTest extends TestCase
         $repo->run(['git', 'add', 'src/deleted.php']);
         $repo->run(['git', 'rm', '--force', 'src/deleted.php']);
         $repo->write('src/deleted.php', '<?php // BAD, untracked');
-        self::assertSame(0, $repo->check()['code']);
+        Assert::same($repo->check()['code'], 0);
 
         $repo->write('mago.toml', "version = \"0.0.0\"\n");
         $repo->run(['git', 'add', 'mago.toml']);
         $repo->write('mago.toml', "version = \"1.59.0\"\n");
-        self::assertNotSame(0, $repo->check()['code']);
-        self::assertSame([], glob($repo->path . '/tmp/*'));
+        Assert::notSame($repo->check()['code'], 0);
+        Assert::same(glob($repo->path . '/tmp/*'), []);
     }
 
     public function testMissingBinaryFailsWithoutDownloading(): void
@@ -64,10 +72,10 @@ final class PreCommitTest extends TestCase
         $repo = $this->repository;
         unlink($repo->path . '/' . Repository::binaryPath());
         $result = $repo->check();
-        self::assertNotSame(0, $result['code']);
-        self::assertStringContainsString('Prepared Mago binary missing', $result['output']);
-        self::assertFileDoesNotExist($repo->path . '/' . Repository::binaryPath());
-        self::assertSame([], glob($repo->path . '/tmp/*'));
+        Assert::notSame($result['code'], 0);
+        Assert::string($result['output'])->contains('Prepared Mago binary missing');
+        Assert::false(file_exists($repo->path . '/' . Repository::binaryPath()));
+        Assert::same(glob($repo->path . '/tmp/*'), []);
     }
 
     public function testOnlyTheCurrentPlatformBinaryIsExecuted(): void
@@ -76,11 +84,11 @@ final class PreCommitTest extends TestCase
         $wrong = 'vendor/carthage-software/mago/composer/bin/1.59.0/mago-1.59.0-000-other-platform/mago';
         $repo->write($wrong, "#!/bin/sh\nexit 89\n");
         chmod($repo->path . '/' . $wrong, permissions: 0o755);
-        self::assertSame(0, $repo->check()['code']);
+        Assert::same($repo->check()['code'], 0);
         unlink($repo->path . '/' . Repository::binaryPath());
         $result = $repo->check();
-        self::assertNotSame(0, $result['code']);
-        self::assertStringContainsString('Prepared Mago binary missing', $result['output']);
+        Assert::notSame($result['code'], 0);
+        Assert::string($result['output'])->contains('Prepared Mago binary missing');
     }
 
     public function testActualGitCommitRunsHookAgainstIndexWithoutComposer(): void
@@ -102,16 +110,13 @@ final class PreCommitTest extends TestCase
         $repo->write('src/example.php', '<?php // BAD staged');
         $repo->run(['git', 'add', 'src/example.php']);
         $repo->write('src/example.php', '<?php // repaired working tree');
-        self::assertNotSame(0, $repo->run($commit)['code']);
+        Assert::notSame($repo->run($commit)['code'], 0);
         $repo->run(['git', 'add', 'src/example.php']);
         $repo->write('src/example.php', '<?php // BAD unstaged');
         $result = $repo->run($commit);
-        self::assertSame(0, $result['code'], $result['output']);
-        self::assertSame(
-            '<?php // repaired working tree',
-            $repo->run(['git', 'show', 'HEAD:src/example.php'])['output'],
-        );
-        self::assertSame('<?php // BAD unstaged', file_get_contents($repo->path . '/src/example.php'));
+        Assert::same($result['code'], 0, $result['output']);
+        Assert::same($repo->run(['git', 'show', 'HEAD:src/example.php'])['output'], '<?php // repaired working tree');
+        Assert::same(file_get_contents($repo->path . '/src/example.php'), '<?php // BAD unstaged');
     }
 
     public function testInstallerPreservesExistingHooks(): void
@@ -119,15 +124,15 @@ final class PreCommitTest extends TestCase
         $repo = $this->repository;
         $command = [PHP_BINARY, dirname(__DIR__, levels: 2) . '/tools/install-hooks.php'];
         $repo->run(['git', 'config', '--local', 'core.hooksPath', 'custom-hooks']);
-        self::assertNotSame(0, $repo->run($command)['code']);
-        self::assertSame("custom-hooks\n", $repo->run(['git', 'config', '--get', 'core.hooksPath'])['output']);
+        Assert::notSame($repo->run($command)['code'], 0);
+        Assert::same($repo->run(['git', 'config', '--get', 'core.hooksPath'])['output'], "custom-hooks\n");
         $repo->run(['git', 'config', '--local', '--unset', 'core.hooksPath']);
         $repo->write('.git/hooks/pre-commit', 'existing hook');
-        self::assertNotSame(0, $repo->run($command)['code']);
-        self::assertSame('existing hook', file_get_contents($repo->path . '/.git/hooks/pre-commit'));
+        Assert::notSame($repo->run($command)['code'], 0);
+        Assert::same(file_get_contents($repo->path . '/.git/hooks/pre-commit'), 'existing hook');
         unlink($repo->path . '/.git/hooks/pre-commit');
-        self::assertSame(0, $repo->run($command)['code']);
-        self::assertSame(".githooks\n", $repo->run(['git', 'config', '--get', 'core.hooksPath'])['output']);
-        self::assertTrue(is_executable($repo->path . '/.githooks/pre-commit'));
+        Assert::same($repo->run($command)['code'], 0);
+        Assert::same($repo->run(['git', 'config', '--get', 'core.hooksPath'])['output'], ".githooks\n");
+        Assert::true(is_executable($repo->path . '/.githooks/pre-commit'));
     }
 }

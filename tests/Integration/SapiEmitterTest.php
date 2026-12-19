@@ -4,33 +4,20 @@ declare(strict_types=1);
 
 namespace PhpHono\Tests\Integration;
 
-use PhpHono\Adapter\SapiEmitter;
-use PhpHono\Http\ResponseFactory;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
-use PHPUnit\Framework\TestCase;
-use Psr\Http\Message\StreamInterface;
 use RuntimeException;
-use Throwable;
+use Testo\Assert;
+use Testo\Test;
 
-final class SapiEmitterTest extends TestCase
+#[Test]
+final class SapiEmitterTest
 {
-    #[RunInSeparateProcess]
-    #[PreserveGlobalState(false)]
     public function testStalledBodyIsReportedAndClosedWithoutRetryingForever(): void
     {
-        $body = $this->createMock(StreamInterface::class);
-        $body->method('eof')->willReturn(false);
-        $body->method('isSeekable')->willReturn(false);
-        $body->expects(self::once())->method('read')->with(8192)->willReturn('');
-        $body->expects(self::once())->method('close');
-        $errors = [];
-        $emitter = new SapiEmitter(static function (Throwable $error) use (&$errors): void {
-            $errors[] = $error;
-        });
-        $emitter->emit(new ResponseFactory()->create($body));
-        self::assertCount(1, $errors);
-        self::assertInstanceOf(RuntimeException::class, $errors[0]);
-        self::assertSame('Response stream made no progress during emission.', $errors[0]->getMessage());
+        // The emitter needs a fresh process with no output sent by the test runner.
+        $fixture = __DIR__ . '/fixtures/stalled-body.php';
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($fixture) . ' 2>&1', $output, $status);
+
+        Assert::same($status, 0, implode("\n", $output));
+        Assert::same($output, [RuntimeException::class, 'Response stream made no progress during emission.']);
     }
 }

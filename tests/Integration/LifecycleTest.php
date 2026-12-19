@@ -13,15 +13,17 @@ use PhpHono\Tests\Fixtures\Greeting;
 use PhpHono\Tests\Fixtures\Identity;
 use PhpHono\Tests\Fixtures\User;
 use PhpHono\Tests\Unit\BodyStoreTest;
-use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Testo\Assert;
+use Testo\Test;
 use WeakReference;
 
-final class LifecycleTest extends TestCase
+#[Test]
+final class LifecycleTest
 {
     /**
      * The shared-container, bridge and cleanup sequence is one integration scenario.
@@ -59,7 +61,7 @@ final class LifecycleTest extends TestCase
             try {
                 $next();
             } finally {
-                self::assertNull($c->req->raw()->getAttribute(Identity::class));
+                Assert::null($c->req->raw()->getAttribute(Identity::class));
                 ++$cleanup;
             }
         });
@@ -92,16 +94,16 @@ final class LifecycleTest extends TestCase
             $error = ($index % 5) === 0;
             $response = $app->request($error ? '/error' : '/', ['headers' => ['X-User' => $name]]);
             $expected = $error ? 500 : 200;
-            self::assertSame($name === '' ? 401 : $expected, $response->getStatusCode());
+            Assert::same($response->getStatusCode(), $name === '' ? 401 : $expected);
             if ($response->getStatusCode() === 200) {
-                self::assertSame('hello ' . $name, (string) $response->getBody());
+                Assert::same((string) $response->getBody(), 'hello ' . $name);
             }
         }
         gc_collect_cycles();
-        self::assertSame(1, $container->calls);
-        self::assertSame(300, $cleanup);
+        Assert::same($container->calls, 1);
+        Assert::same($cleanup, 300);
         foreach ($references as $reference) {
-            self::assertNull($reference->get());
+            Assert::null($reference->get());
         }
     }
 
@@ -109,23 +111,23 @@ final class LifecycleTest extends TestCase
     {
         $app = new Hono();
         $app->use('*', static function (Context $c, callable $next): void {
-            self::assertSame('{"value":42}', $c->req->text());
+            Assert::same($c->req->text(), '{"value":42}');
             $next();
         });
         $app->use('*', Psr15::wrap(new class implements MiddlewareInterface {
             public function process(ServerRequestInterface $r, RequestHandlerInterface $h): ResponseInterface
             {
-                TestCase::assertSame('{"value":42}', $r->getBody()->getContents());
+                Assert::same($r->getBody()->getContents(), '{"value":42}');
                 return $h->handle($r->withParsedBody(['parsed' => true]));
             }
         }));
         $app->post('/', static function (Context $c): ResponseInterface {
-            self::assertSame(['parsed' => true], $c->req->raw()->getParsedBody());
+            Assert::same($c->req->raw()->getParsedBody(), ['parsed' => true]);
             return $c->json($c->req->json());
         });
         $request = new Psr17Factory()
             ->createServerRequest('POST', 'http://localhost/')
             ->withBody(BodyStoreTest::nonSeekable('{"value":42}'));
-        self::assertSame('{"value":42}', (string) $app->handle($request)->getBody());
+        Assert::same((string) $app->handle($request)->getBody(), '{"value":42}');
     }
 }

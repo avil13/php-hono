@@ -28,7 +28,7 @@ $app->get('/users/:id', fn (Context $c) =>
 | [Context и ответы](context-response.md) | Text/JSON/HTML, статусы, headers, cookies, замена Response |
 | [Расширение Context и зависимости](context-extensions.md) | Typed request state, constructor DI, bootstrap-контейнер и lifecycle |
 | [Ошибки](errors.md) | 404, onError, HTTP-ошибки и диагностика |
-| [Тестирование](testing.md) | PHPUnit, запросы в памяти, datasets и проверка изоляции |
+| [Тестирование](testing.md) | Testo, запросы в памяти, datasets и проверка изоляции |
 | [Разработка и проверки](development.md) | Mago, строгий lint и pre-commit проверки |
 | [Запуск](deployment.md) | PSR-7 вход, SAPI/FPM, локальный сервер, FrankenPHP workers и SSE |
 | [Совместимость](compatibility.md) | Отличия от JavaScript Hono, реализованный профиль и ограничения |

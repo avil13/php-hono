@@ -12,13 +12,15 @@ use PhpHono\Middleware\BodyLimit;
 use PhpHono\Middleware\Cors;
 use PhpHono\Middleware\Csrf;
 use PhpHono\Middleware\Psr15;
-use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Testo\Assert;
+use Testo\Test;
 
-final class MiddlewareStackTest extends TestCase
+#[Test]
+final class MiddlewareStackTest
 {
     public function testCorsWrapsAuthenticationAndCsrfOnPreflightRejectionAndSuccess(): void
     {
@@ -48,10 +50,10 @@ final class MiddlewareStackTest extends TestCase
                 'Access-Control-Request-Headers' => 'Authorization, Content-Type',
             ],
         ]);
-        self::assertSame(204, $preflight->getStatusCode());
-        self::assertSame('POST', $preflight->getHeaderLine('Access-Control-Allow-Methods'));
-        self::assertSame('https://app.example.test', $preflight->getHeaderLine('Access-Control-Allow-Origin'));
-        self::assertSame(0, $calls);
+        Assert::same($preflight->getStatusCode(), 204);
+        Assert::same($preflight->getHeaderLine('Access-Control-Allow-Methods'), 'POST');
+        Assert::same($preflight->getHeaderLine('Access-Control-Allow-Origin'), 'https://app.example.test');
+        Assert::same($calls, 0);
 
         $unauthorized = $app->request('/submit', [
             'method' => 'POST',
@@ -60,11 +62,11 @@ final class MiddlewareStackTest extends TestCase
                 'Content-Type' => 'application/x-www-form-urlencoded',
             ],
         ]);
-        self::assertSame(401, $unauthorized->getStatusCode());
-        self::assertSame('Bearer realm="Restricted"', $unauthorized->getHeaderLine('WWW-Authenticate'));
-        self::assertSame('https://app.example.test', $unauthorized->getHeaderLine('Access-Control-Allow-Origin'));
-        self::assertSame('true', $unauthorized->getHeaderLine('Access-Control-Allow-Credentials'));
-        self::assertSame(0, $calls);
+        Assert::same($unauthorized->getStatusCode(), 401);
+        Assert::same($unauthorized->getHeaderLine('WWW-Authenticate'), 'Bearer realm="Restricted"');
+        Assert::same($unauthorized->getHeaderLine('Access-Control-Allow-Origin'), 'https://app.example.test');
+        Assert::same($unauthorized->getHeaderLine('Access-Control-Allow-Credentials'), 'true');
+        Assert::same($calls, 0); // @phpstan-ignore staticMethod.alreadyNarrowedType (The request can invoke the callback.)
 
         $forbidden = $app->request('/submit', [
             'method' => 'POST',
@@ -74,9 +76,9 @@ final class MiddlewareStackTest extends TestCase
                 'Content-Type' => 'application/x-www-form-urlencoded',
             ],
         ]);
-        self::assertSame(403, $forbidden->getStatusCode());
-        self::assertSame('https://other.example.test', $forbidden->getHeaderLine('Access-Control-Allow-Origin'));
-        self::assertSame(0, $calls);
+        Assert::same($forbidden->getStatusCode(), 403);
+        Assert::same($forbidden->getHeaderLine('Access-Control-Allow-Origin'), 'https://other.example.test');
+        Assert::same($calls, 0); // @phpstan-ignore staticMethod.alreadyNarrowedType (The request can invoke the callback.)
 
         $accepted = $app->request('/submit', [
             'method' => 'POST',
@@ -87,10 +89,10 @@ final class MiddlewareStackTest extends TestCase
             ],
             'body' => 'value=one',
         ]);
-        self::assertSame(201, $accepted->getStatusCode());
-        self::assertSame('created', (string) $accepted->getBody());
-        self::assertSame('https://app.example.test', $accepted->getHeaderLine('Access-Control-Allow-Origin'));
-        self::assertSame(1, $calls);
+        Assert::same($accepted->getStatusCode(), 201);
+        Assert::same((string) $accepted->getBody(), 'created');
+        Assert::same($accepted->getHeaderLine('Access-Control-Allow-Origin'), 'https://app.example.test');
+        Assert::same($calls, 1);
     }
 
     public function testBodyLimitPrecedesPsrReadsAndKeepsNonSeekableInputReplayable(): void
@@ -105,7 +107,7 @@ final class MiddlewareStackTest extends TestCase
                 $this->calls++;
                 $body = $request->getBody()->getContents();
                 $request->getBody()->rewind();
-                TestCase::assertSame($body, $request->getBody()->getContents());
+                Assert::same($request->getBody()->getContents(), $body);
                 return $handler->handle($request->withAttribute('psr-body', $body));
             }
         };
@@ -125,9 +127,9 @@ final class MiddlewareStackTest extends TestCase
 
         $oversized = self::nonSeekableRequest('longer');
         try {
-            self::assertSame(413, $app->handle($oversized)->getStatusCode());
-            self::assertSame(0, $reader->calls);
-            self::assertSame(0, $calls);
+            Assert::same($app->handle($oversized)->getStatusCode(), 413);
+            Assert::same($reader->calls, 0);
+            Assert::same($calls, 0);
         } finally {
             $oversized->getBody()->close();
         }
@@ -135,13 +137,13 @@ final class MiddlewareStackTest extends TestCase
         $request = self::nonSeekableRequest('hello');
         try {
             $response = $app->handle($request);
-            self::assertSame(200, $response->getStatusCode());
-            self::assertSame(
-                '{"psr":"hello","first":"hello","second":"hello","raw":"hello"}',
+            Assert::same($response->getStatusCode(), 200);
+            Assert::same(
                 (string) $response->getBody(),
+                '{"psr":"hello","first":"hello","second":"hello","raw":"hello"}',
             );
-            self::assertSame(1, $reader->calls);
-            self::assertSame(1, $calls);
+            Assert::same($reader->calls, 1);
+            Assert::same($calls, 1);
         } finally {
             $request->getBody()->close();
         }
@@ -150,12 +152,12 @@ final class MiddlewareStackTest extends TestCase
     private static function nonSeekableRequest(string $bytes): ServerRequestInterface
     {
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertNotFalse($pair);
+        Assert::true($pair !== false);
         fwrite($pair[0], $bytes);
         fclose($pair[0]);
         $factory = new Psr17Factory();
         $body = $factory->createStreamFromResource($pair[1]);
-        self::assertFalse($body->isSeekable());
+        Assert::false($body->isSeekable());
         return $factory->createServerRequest('POST', 'http://localhost/')->withBody($body);
     }
 }
