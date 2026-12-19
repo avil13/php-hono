@@ -6,6 +6,8 @@
 
 The baseline is **Hono 4.13.16**, commit [`c91b60a251186fb024557c6d55a11d8e388f179c`](https://github.com/honojs/hono/tree/c91b60a251186fb024557c6d55a11d8e388f179c). PHP Hono is an independent port of selected HTTP contracts to PHP 8.5+. JavaScript Hono documentation may describe a different version and additional features.
 
+We also check the same 34 requests against [Hono 5.0.3](https://github.com/honojs/hono/tree/v5.0.3). All match without PHP overrides. As in 5.0.3, the JSON and form validators reject multiple Content-Type values with HTTP 400.
+
 ## What the Hono comparison checks
 
 The [fixture generator](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.md) executes the pinned Hono source in Node. The repository stores 19 scenarios and 34 HTTP requests with upstream status, headers, body, and trace. PHPUnit reads them without Node or network access. Regeneration is deterministic; the generator verifies the commit, version, and absence of local source changes.
@@ -38,7 +40,7 @@ Routes and middleware execute in registration order; static routes have no impli
 | Registration | Path is required; no implicit previous path; the table freezes after the first dispatch |
 | Route grammar | Static, `:id`, terminal `:id?`, global/terminal wildcard, limited single-segment regex |
 | Unsupported patterns | No middle/suffix wildcard, multiple optional segments, cross-segment regex, capturing/lookaround/backreferences, or full JS RegExp; registration fails explicitly |
-| Params after next | The calling handler's parameters are restored; upstream Hono keeps the last downstream route's parameters |
+| Params after next | The calling handler's parameters are restored; Hono 4.13.16 keeps the last downstream route's parameters |
 | `strict: false` | Trailing-slash normalization applies to matching; `req->path()` preserves the original encoded URI path, such as `/about/` |
 | Invalid URI | Malformed percent encoding/UTF-8 produces 400; exceeding the default 8192-byte path limit produces 414 |
 | PCRE | Match limit 10,000, depth limit 1,000; exceeding a limit produces an application error, not 404 |

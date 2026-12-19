@@ -2,7 +2,7 @@
 
 php-hono is an independent PHP implementation inspired by Hono; it is not an official port.
 
-The compatibility baseline is Hono 4.13.16, commit c91b60a251186fb024557c6d55a11d8e388f179c. Fixture scenarios are original small applications executed against that upstream source. Its behavioral baseline and any derived material are attributed below. The full JavaScript source is not distributed in this package.
+The compatibility baseline is Hono 4.13.16, commit c91b60a251186fb024557c6d55a11d8e388f179c. Fixture scenarios are original small applications executed against that upstream source and Hono 5.0.3 (commit 046600606d8022e313104beba4afcc04a25ec2d3). Its behavioral baseline and any derived material are attributed below. The full JavaScript source is not distributed in this package.
 
 ## Hono
 

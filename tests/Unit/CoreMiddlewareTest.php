@@ -73,6 +73,35 @@ final class CoreMiddlewareTest extends TestCase
         );
     }
 
+    public function testBodyValidatorsRequireOneMediaType(): void
+    {
+        foreach (['json' => 'application/json', 'form' => 'application/x-www-form-urlencoded'] as $target => $type) {
+            $app = new Hono();
+            $app->post(
+                '/',
+                new Validator($target, static fn(mixed $value): mixed => $value),
+                static fn(Context $c): ResponseInterface => $c->text('ok'),
+            );
+            foreach ([[$type, $type], $type . ', ' . $type] as $ambiguous) {
+                self::assertSame(
+                    400,
+                    $app->request('/', [
+                        'method' => 'POST',
+                        'headers' => ['Content-Type' => $ambiguous],
+                    ])->getStatusCode(),
+                );
+            }
+            self::assertSame(
+                200,
+                $app->request('/', [
+                    'method' => 'POST',
+                    'body' => '{}',
+                    'headers' => ['Content-Type' => $type . '; note="a,b"'],
+                ])->getStatusCode(),
+            );
+        }
+    }
+
     public function testValidatorUsesMediaTypeAndSupportsFormCookieParamAndHeader(): void
     {
         $app = new Hono();

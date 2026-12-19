@@ -11,6 +11,8 @@ git clone --depth 1 --branch v4.13.16 https://github.com/honojs/hono.git /tmp/ph
 node --experimental-loader ./tools/conformance/resolve-typescript.mjs ./tools/conformance/generate.mjs /tmp/php-hono-upstream
 ```
 
+Для второго профиля выполните те же команды с `--branch v5.0.3` и отдельным каталогом для checkout. Генератор выбирает каталог результата по закреплённому коммиту. Отдельное ожидание для `ordered-overlap` нужно только в v4.
+
 Перед импортом upstream генератор проверяет HEAD, версию пакета и отсутствие изменений отслеживаемых исходников. Он выполняет сценарии приложения из `scenarios.json`; `http.json` содержит реальные status, headers, body и middleware traces upstream. При регенерации не добавляются timestamps, а повторные запуски должны давать одинаковые bytes. Исходные сценарии — небольшие оригинальные приложения со ссылками на соответствующие области upstream-тестов. Авторские права на Hono принадлежат его участникам, лицензия — MIT; исходники остаются во внешнем checkout.
 
 `manifest.json` фиксирует выбранный профиль, нормализацию и явные отличия PHP. `ordered-overlap.expected` — настоящий результат upstream; поле `phpExpected` — намеренно выбранный PHP-контракт, восстанавливающий параметры вызывающего handler после `next()`. Он не выдаётся за upstream-результат. PHP-specific поведение — typed Context extensions, лимиты ресурсов и runtime adapters — имеет собственные тесты. Этот корпус fixtures не означает полный паритет с Hono.

@@ -6,6 +6,8 @@
 
 Ориентир — **Hono 4.13.16**, commit [`c91b60a251186fb024557c6d55a11d8e388f179c`](https://github.com/honojs/hono/tree/c91b60a251186fb024557c6d55a11d8e388f179c). PHP Hono — самостоятельный порт выбранных HTTP-контрактов на PHP 8.5+. Документация JavaScript Hono может описывать другую версию и дополнительные возможности.
 
+Те же 34 запроса проверяются и на [Hono 5.0.3](https://github.com/honojs/hono/tree/v5.0.3). Все результаты совпадают без отдельных ожиданий для PHP. Как и в 5.0.3, валидаторы JSON и форм возвращают HTTP 400 при нескольких значениях Content-Type.
+
 ## Что проверяется сравнением с Hono
 
 [Генератор fixtures](https://github.com/avil13/php-hono/blob/master/tools/conformance/README.ru.md) выполняет настоящие исходники закреплённого Hono в Node. В репозитории сохранены 19 сценариев и 34 HTTP-запроса с upstream status, headers, body и trace. PHPUnit читает их без Node и сети. Повторная генерация детерминирована; генератор проверяет commit, версию и отсутствие локальных изменений исходников.
@@ -38,7 +40,7 @@ Manifest классифицирует поведение как `compatible`, `i
 | Регистрация | Path обязателен; нет неявного предыдущего path; таблица замораживается после первого dispatch |
 | Route grammar | Static, `:id`, последний `:id?`, global/terminal wildcard, ограниченный regex одного сегмента |
 | Unsupported patterns | Нет middle/suffix wildcard, нескольких optional segments, cross-segment regex, capturing/lookaround/backreferences и полного JS RegExp; ошибка регистрации явная |
-| Params после next | Восстанавливаются параметры вызывающего handler; upstream Hono оставляет параметры последнего downstream route |
+| Params после next | Восстанавливаются параметры вызывающего handler; Hono 4.13.16 оставляет параметры последнего downstream route |
 | `strict: false` | Нормализация завершающего slash применяется к matching; `req->path()` сохраняет исходный encoded URI path, например `/about/` |
 | Некорректный URI | Malformed percent encoding/UTF-8 — 400; default path limit 8192 bytes — 414 |
 | PCRE | Match limit 10 000, depth limit 1 000; превышение даёт ошибку приложения, а не 404 |

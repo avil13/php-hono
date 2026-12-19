@@ -8,6 +8,7 @@ use Closure;
 use InvalidArgumentException;
 use PhpHono\Context;
 use PhpHono\Helper\Cookie;
+use PhpHono\HttpException;
 use Psr\Http\Message\ResponseInterface;
 
 final class Validator
@@ -31,7 +32,16 @@ final class Validator
 
     public function __invoke(Context $context, callable $next): ?ResponseInterface
     {
-        $mediaType = strtolower(trim(explode(';', $context->req->raw()->getHeaderLine('Content-Type'), limit: 2)[0]));
+        $types = $context->req->raw()->getHeader('Content-Type');
+        $contentType = $types[0] ?? '';
+        if (
+            ($this->target === 'json' || $this->target === 'form')
+            && (count($types) > 1 || preg_match('/"(?:[^"\\\\]++|\\\\.)*"(*SKIP)(*F)|,/', $contentType) !== 0)
+        ) {
+            throw new HttpException(400, 'Invalid Content-Type');
+        }
+
+        $mediaType = strtolower(trim(explode(';', $contentType, limit: 2)[0]));
         $input = match ($this->target) {
             'json' => $mediaType === 'application/json'
                 || str_starts_with($mediaType, 'application/') && str_ends_with($mediaType, '+json')

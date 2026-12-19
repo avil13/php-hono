@@ -38,20 +38,22 @@ final class ConformanceTest extends TestCase
     /** @return iterable<string, array{Fixture}> */
     public static function fixtures(): iterable
     {
-        $contents = file_get_contents(__DIR__ . '/../Fixtures/hono-v4.13.16/http.json');
-        if ($contents === false) {
-            throw new RuntimeException('Missing offline conformance fixtures.');
-        }
-        /** @var array{upstreamVersion: string, upstreamCommit: string, fixtures: list<Fixture>} $document */
-        $document = json_decode($contents, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
-        if (
-            $document['upstreamVersion'] !== '4.13.16'
-            || $document['upstreamCommit'] !== 'c91b60a251186fb024557c6d55a11d8e388f179c'
-        ) {
-            throw new RuntimeException('Unexpected conformance baseline.');
-        }
-        foreach ($document['fixtures'] as $fixture) {
-            yield $fixture['id'] => [$fixture];
+        foreach ([
+            '4.13.16' => 'c91b60a251186fb024557c6d55a11d8e388f179c',
+            '5.0.3' => '046600606d8022e313104beba4afcc04a25ec2d3',
+        ] as $version => $commit) {
+            $contents = file_get_contents(__DIR__ . "/../Fixtures/hono-v{$version}/http.json");
+            if ($contents === false) {
+                throw new RuntimeException('Missing offline conformance fixtures.');
+            }
+            /** @var array{upstreamVersion: string, upstreamCommit: string, fixtures: list<Fixture>} $document */
+            $document = json_decode($contents, associative: true, depth: 512, flags: JSON_THROW_ON_ERROR);
+            if ($document['upstreamVersion'] !== $version || $document['upstreamCommit'] !== $commit) {
+                throw new RuntimeException('Unexpected conformance baseline.');
+            }
+            foreach ($document['fixtures'] as $fixture) {
+                yield $version . ':' . $fixture['id'] => [$fixture];
+            }
         }
     }
 
