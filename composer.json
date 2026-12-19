@@ -16,7 +16,7 @@
     },
     "require-dev": {
         "carthage-software/mago": "1.59.0",
-        "guzzlehttp/psr7": "^2.8",
+        "guzzlehttp/psr7": "^2.13.4",
         "middlewares/response-time": "^2.1",
         "middlewares/uuid": "^2.1",
         "phpstan/phpstan": "^2.1",
