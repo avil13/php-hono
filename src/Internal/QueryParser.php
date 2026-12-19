@@ -20,21 +20,21 @@ final class QueryParser
             }
 
             $parts = explode('=', $pair, limit: 2);
-            $name = self::decode($parts[0], true);
-            $value = self::decode($parts[1] ?? '', true);
+            $name = self::decode(str_replace('+', replace: ' ', subject: $parts[0]));
+            $value = self::decode(str_replace('+', replace: ' ', subject: $parts[1] ?? ''));
             $result[$name][] = $value;
         }
 
         return $result;
     }
 
-    public static function decode(string $value, bool $plusAsSpace = false): string
+    public static function decode(string $value): string
     {
         if (preg_match('/%(?![0-9a-fA-F]{2})/', $value) === 1) {
             throw new HttpException(400, 'Malformed percent encoding');
         }
 
-        $decoded = rawurldecode($plusAsSpace ? str_replace('+', replace: ' ', subject: $value) : $value);
+        $decoded = rawurldecode($value);
 
         if (preg_match('//u', $decoded) !== 1) {
             throw new HttpException(400, 'Invalid UTF-8');

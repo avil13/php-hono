@@ -74,14 +74,14 @@ final class Streaming
         }
         $message = '';
         foreach (['event', 'id'] as $field) {
-            if (array_key_exists($field, $event)) {
-                if (!is_string($event[$field]) || strpbrk($event[$field], characters: "\r\n\0") !== false) {
-                    throw new InvalidArgumentException(
-                        'SSE event and id must contain a single line without NUL bytes.',
-                    );
-                }
-                $message .= $field . ': ' . $event[$field] . "\n";
+            if (!array_key_exists($field, $event)) {
+                continue;
             }
+
+            if (!is_string($event[$field]) || strpbrk($event[$field], characters: "\r\n\0") !== false) {
+                throw new InvalidArgumentException('SSE event and id must contain a single line without NUL bytes.');
+            }
+            $message .= $field . ': ' . $event[$field] . "\n";
         }
         if (array_key_exists('retry', $event)) {
             if (!is_int($event['retry']) || $event['retry'] < 0) {
@@ -104,9 +104,11 @@ final class Streaming
     {
         $existing = array_change_key_case($headers);
         foreach ($defaults as $name => $value) {
-            if (!array_key_exists(strtolower($name), $existing)) {
-                $headers[$name] = $value;
+            if (array_key_exists(strtolower($name), $existing)) {
+                continue;
             }
+
+            $headers[$name] = $value;
         }
         return $headers;
     }

@@ -82,11 +82,12 @@ $hono->use('*', Psr15::wrap(new class implements MiddlewareInterface {
 $hono->use('*', static function (Context $context, callable $next) use (&$references): ?ResponseInterface {
     $context->set(Identity::class, null);
     $identity = $context->req->raw()->getAttribute(Identity::class);
+    if (!$identity instanceof Identity && $context->req->path() === '/probe') {
+        return $context->text('Unauthorized', 401);
+    }
     if ($identity instanceof Identity) {
         $references[] = WeakReference::create($identity);
         $context->set(Identity::class, $identity);
-    } elseif ($context->req->path() === '/probe') {
-        return $context->text('Unauthorized', 401);
     }
     $next();
     return null;
@@ -189,8 +190,8 @@ if (getenv('PHP_HONO_TEST_WORKER') === '1') {
     FrankenPhpWorker::run($app, maxRequests: $maxRequests, cleanup: static function (): void {
         file_put_contents((string) getenv('PHP_HONO_TEST_DIRECTORY') . '/cleanup', data: 'yes');
     });
-} else {
-    Sapi::run($app, new SapiEmitter(static function (Throwable $error): void {
-        file_put_contents((string) getenv('PHP_HONO_TEST_DIRECTORY') . '/error', $error::class);
-    }));
+    return;
 }
+Sapi::run($app, new SapiEmitter(static function (Throwable $error): void {
+    file_put_contents((string) getenv('PHP_HONO_TEST_DIRECTORY') . '/error', $error::class);
+}));

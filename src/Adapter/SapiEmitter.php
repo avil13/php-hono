@@ -33,7 +33,8 @@ final readonly class SapiEmitter
         $status = $response->getStatusCode();
         if ($status < 200 || $status === 204) {
             $response = $response->withoutHeader('Content-Length')->withoutHeader('Transfer-Encoding');
-        } elseif ($status === 205) {
+        }
+        if ($status === 205) {
             $response = $response->withoutHeader('Transfer-Encoding')->withHeader('Content-Length', '0');
         }
         $body = $response->getBody();

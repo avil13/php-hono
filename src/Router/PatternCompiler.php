@@ -126,7 +126,9 @@ final class PatternCompiler
                         if ($escaped === '' || !str_contains('dwstn\\[]^-', $escaped)) {
                             throw new InvalidArgumentException('Unsupported character class escape.');
                         }
-                    } elseif ($expression[$end] === ']') {
+                        continue;
+                    }
+                    if ($expression[$end] === ']') {
                         break;
                     }
                 }

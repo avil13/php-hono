@@ -22,9 +22,11 @@ final class Process
             Files::write($inputFile, $input);
             $environment = getenv();
             foreach (array_keys($environment) as $key) {
-                if (str_starts_with($key, 'MAGO_')) {
-                    unset($environment[$key]);
+                if (!str_starts_with($key, 'MAGO_')) {
+                    continue;
                 }
+
+                unset($environment[$key]);
             }
             $outputHandle = fopen($outputFile, mode: 'wb');
             if ($outputHandle === false) {

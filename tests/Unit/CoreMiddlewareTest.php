@@ -113,15 +113,13 @@ final class CoreMiddlewareTest extends TestCase
             new Validator('cookie', $identity),
             new Validator('param', $identity),
             new Validator('header', $identity),
-            static function (Context $c): ResponseInterface {
-                return $c->json([
-                    'json' => $c->req->valid('json'),
-                    'form' => $c->req->valid('form'),
-                    'cookie' => $c->req->valid('cookie'),
-                    'param' => $c->req->valid('param'),
-                    'header' => $c->req->valid('header'),
-                ]);
-            },
+            static fn(Context $c): ResponseInterface => $c->json([
+                'json' => $c->req->valid('json'),
+                'form' => $c->req->valid('form'),
+                'cookie' => $c->req->valid('cookie'),
+                'param' => $c->req->valid('param'),
+                'header' => $c->req->valid('header'),
+            ]),
         );
         $response = $app->request('/42', [
             'method' => 'POST',

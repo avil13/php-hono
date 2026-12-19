@@ -52,13 +52,10 @@ final class ContextTest extends TestCase
     }
 
     #[DataProvider('invalidExtensions')]
-    public function testExtensionRequiresAnExplicitExactKeyAndMatchingObject(
-        bool $present,
-        string $key,
-        mixed $value,
-    ): void {
+    public function testExtensionRequiresAnExplicitExactKeyAndMatchingObject(?string $key, mixed $value): void
+    {
         $context = $this->context();
-        if ($present) {
+        if ($key !== null) {
             $context->set($key, $value);
             self::assertTrue($context->has($key));
             self::assertSame($value, $context->get($key));
@@ -67,15 +64,15 @@ final class ContextTest extends TestCase
         $context->extension(Identity::class);
     }
 
-    /** @return iterable<string, array{bool, string, mixed}> */
+    /** @return iterable<string, array{?string, mixed}> */
     public static function invalidExtensions(): iterable
     {
-        yield 'missing' => [false, Identity::class, null];
-        yield 'explicit null' => [true, Identity::class, null];
-        yield 'scalar identity' => [true, Identity::class, 'user'];
-        yield 'wrong object' => [true, Identity::class, new stdClass()];
-        yield 'case is exact' => [true, strtolower(Identity::class), new User('alice')];
-        yield 'interface is not auto registered' => [true, User::class, new User('alice')];
+        yield 'missing' => [null, null];
+        yield 'explicit null' => [Identity::class, null];
+        yield 'scalar identity' => [Identity::class, 'user'];
+        yield 'wrong object' => [Identity::class, new stdClass()];
+        yield 'case is exact' => [strtolower(Identity::class), new User('alice')];
+        yield 'interface is not auto registered' => [User::class, new User('alice')];
     }
 
     public function testInterfaceExtensionReturnsTheSameReadonlyReferenceWithoutConstruction(): void

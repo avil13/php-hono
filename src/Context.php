@@ -168,9 +168,11 @@ final class Context
                 'last-modified',
             ];
             foreach ($this->result->getHeaders() as $name => $values) {
-                if (!$response->hasHeader($name) && !in_array(strtolower($name), $bodyHeaders, strict: true)) {
-                    $response = $response->withHeader($name, $values);
+                if (!(!$response->hasHeader($name) && !in_array(strtolower($name), $bodyHeaders, strict: true))) {
+                    continue;
                 }
+
+                $response = $response->withHeader($name, $values);
             }
         }
         $this->setResponseExact($response);
@@ -183,7 +185,9 @@ final class Context
             foreach ($this->headers as $name => $values) {
                 if ($name === 'set-cookie') {
                     $response = $response->withHeader($name, [...$values, ...$response->getHeader($name)]);
-                } elseif (!$response->hasHeader($name)) {
+                    continue;
+                }
+                if (!$response->hasHeader($name)) {
                     $response = $response->withHeader($name, $values);
                 }
             }

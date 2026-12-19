@@ -62,9 +62,11 @@ final readonly class Mago
         $locked = null;
         if (is_array($packages)) {
             foreach ($packages as $package) {
-                if (is_array($package) && ($package['name'] ?? null) === 'carthage-software/mago') {
-                    $locked = $package['version'] ?? null;
+                if (!(is_array($package) && ($package['name'] ?? null) === 'carthage-software/mago')) {
+                    continue;
                 }
+
+                $locked = $package['version'] ?? null;
             }
         }
         $config = Files::read($workspace . '/mago.toml');

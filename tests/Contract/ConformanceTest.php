@@ -74,19 +74,18 @@ final class ConformanceTest extends TestCase
             $handler = self::handler($route, $trace);
             if ($route['method'] === 'USE') {
                 $app->use($route['path'], $handler);
-            } else {
-                $app->on($route['method'], $route['path'], $handler);
+                continue;
             }
+            $app->on($route['method'], $route['path'], $handler);
         }
 
+        $expectations = $fixture['expected'];
+        self::assertContains($fixture['classification'], ['compatible', 'intentional-difference']);
         if ($fixture['classification'] === 'intentional-difference') {
             if (!array_key_exists('phpExpected', $fixture)) {
                 self::fail('A deliberate difference needs its own PHP expectation.');
             }
             $expectations = $fixture['phpExpected'];
-        } else {
-            self::assertSame('compatible', $fixture['classification']);
-            $expectations = $fixture['expected'];
         }
 
         foreach ($fixture['requests'] as $index => $request) {
@@ -104,15 +103,15 @@ final class ConformanceTest extends TestCase
             }
             self::assertSame(self::normalizeHeaders($expected['headers']), self::normalizeHeaders($actualHeaders));
             $body = (string) $response->getBody();
+            self::assertSame($expected['trace'], $trace);
             if (str_starts_with($response->getHeaderLine('Content-Type'), 'application/json')) {
                 self::assertEquals(
                     json_decode($expected['body'], associative: false, depth: 512, flags: JSON_THROW_ON_ERROR),
                     json_decode($body, associative: false, depth: 512, flags: JSON_THROW_ON_ERROR),
                 );
-            } else {
-                self::assertSame($expected['body'], $body);
+                continue;
             }
-            self::assertSame($expected['trace'], $trace);
+            self::assertSame($expected['body'], $body);
         }
     }
 

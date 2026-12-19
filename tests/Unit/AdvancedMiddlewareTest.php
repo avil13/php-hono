@@ -191,20 +191,20 @@ final class AdvancedMiddlewareTest extends TestCase
         self::assertFalse($app->request('/missing')->hasHeader('ETag'));
     }
 
-    /** @return iterable<string, array{string, bool}> */
+    /** @return iterable<string, array{string, string}> */
     public static function encodings(): iterable
     {
-        yield 'gzip' => ['gzip', true];
-        yield 'gzip zero overrides wildcard' => ['gzip;q=0, *;q=1', false];
-        yield 'wildcard' => ['*;q=0.5', true];
-        yield 'unsupported only' => ['br', false];
-        yield 'invalid quality' => ['gzip;q=9', false];
-        yield 'identity preferred' => ['gzip;q=0.3, identity;q=1', false];
-        yield 'gzip preferred' => ['gzip;q=0.9, identity;q=0.2', true];
+        yield 'gzip' => ['gzip', 'gzip'];
+        yield 'gzip zero overrides wildcard' => ['gzip;q=0, *;q=1', ''];
+        yield 'wildcard' => ['*;q=0.5', 'gzip'];
+        yield 'unsupported only' => ['br', ''];
+        yield 'invalid quality' => ['gzip;q=9', ''];
+        yield 'identity preferred' => ['gzip;q=0.3, identity;q=1', ''];
+        yield 'gzip preferred' => ['gzip;q=0.9, identity;q=0.2', 'gzip'];
     }
 
     #[DataProvider('encodings')]
-    public function testCompressionNegotiationAndRepresentationTag(string $acceptEncoding, bool $compressed): void
+    public function testCompressionNegotiationAndRepresentationTag(string $acceptEncoding, string $encoding): void
     {
         $body = str_repeat('compressible ', times: 200);
         $app = new Hono();
@@ -215,11 +215,11 @@ final class AdvancedMiddlewareTest extends TestCase
         ]));
         $response = $app->request('/', ['headers' => ['Accept-Encoding' => $acceptEncoding]]);
         $bytes = (string) $response->getBody();
-        self::assertSame($compressed ? 'gzip' : '', $response->getHeaderLine('Content-Encoding'));
-        self::assertSame($body, $compressed ? gzdecode($bytes) : $bytes);
+        self::assertSame($encoding, $response->getHeaderLine('Content-Encoding'));
+        self::assertSame($body, $encoding === 'gzip' ? gzdecode($bytes) : $bytes);
         self::assertSame('"' . hash('sha256', $bytes) . '"', $response->getHeaderLine('ETag'));
         self::assertSame('Origin, Accept-Encoding', $response->getHeaderLine('Vary'));
-        if ($compressed) {
+        if ($encoding === 'gzip') {
             self::assertSame((string) strlen($bytes), $response->getHeaderLine('Content-Length'));
         }
     }

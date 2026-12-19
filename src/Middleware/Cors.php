@@ -61,27 +61,26 @@ final class Cors
                 || $origin === $incoming
                     ? $origin
                     : null;
-        } elseif (is_callable($origin)) {
+            return;
+        }
+        if (is_callable($origin)) {
             /** @var Closure(string, Context): ?string $resolver */
             $resolver = Closure::fromCallable($origin);
             $this->originResolver = $resolver;
-        } else {
-            /** @var list<string> $origin */
-            foreach ($origin as $allowed) {
-                ResponseFactory::validateHeader('Access-Control-Allow-Origin', $allowed);
-            }
-
-            $wildcard = $this->wildcard;
-            $this->originResolver = static function (string $incoming, Context $context) use (
-                $wildcard,
-                $origin,
-            ): ?string {
-                if ($wildcard) {
-                    return '*';
-                }
-                return in_array($incoming, $origin, strict: true) ? $incoming : null;
-            };
+            return;
         }
+        /** @var list<string> $origin */
+        foreach ($origin as $allowed) {
+            ResponseFactory::validateHeader('Access-Control-Allow-Origin', $allowed);
+        }
+
+        $wildcard = $this->wildcard;
+        $this->originResolver = static function (string $incoming, Context $context) use ($wildcard, $origin): ?string {
+            if ($wildcard) {
+                return '*';
+            }
+            return in_array($incoming, $origin, strict: true) ? $incoming : null;
+        };
     }
 
     public function __invoke(Context $context, callable $next): ?ResponseInterface
@@ -108,7 +107,10 @@ final class Cors
 
         if ($preflight) {
             $context->setResponse($context->body('', 204));
-            $this->apply($context, $allowed, true);
+            $this->apply($context, $allowed);
+            if ($allowed !== null) {
+                $this->applyPreflight($context);
+            }
             $context->header('Content-Type', null);
             $context->header('Content-Length', null);
 
@@ -116,12 +118,12 @@ final class Cors
         }
 
         $next();
-        $this->apply($context, $allowed, false);
+        $this->apply($context, $allowed);
 
         return null;
     }
 
-    private function apply(Context $context, ?string $allowed, bool $preflight): void
+    private function apply(Context $context, ?string $allowed): void
     {
         foreach ([
             'Access-Control-Allow-Origin',
@@ -151,11 +153,10 @@ final class Cors
         if ($this->exposeHeaders !== []) {
             $context->header('Access-Control-Expose-Headers', implode(',', $this->exposeHeaders));
         }
+    }
 
-        if (!$preflight) {
-            return;
-        }
-
+    private function applyPreflight(Context $context): void
+    {
         if ($this->allowMethods !== []) {
             $context->header('Access-Control-Allow-Methods', implode(',', $this->allowMethods));
         }

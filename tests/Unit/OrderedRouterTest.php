@@ -38,43 +38,42 @@ final class OrderedRouterTest extends TestCase
         self::assertSame(['source' => 'dynamic'], $matches[1]->metadata);
     }
 
-    /** @return iterable<string, array{string, string, bool, array<string, string>}> */
+    /** @return iterable<string, array{string, string, ?array<string, string>}> */
     public static function paths(): iterable
     {
-        yield 'optional absent' => ['/hello/:name?', '/hello', true, []];
-        yield 'optional present' => ['/hello/:name?', '/hello/Ada', true, ['name' => 'Ada']];
-        yield 'optional empty segment' => ['/hello/:name?', '/hello/', false, []];
-        yield 'root optional absent' => ['/:name?', '/', true, []];
-        yield 'root optional present' => ['/:name?', '/Ada', true, ['name' => 'Ada']];
-        yield 'wildcard base' => ['/api/*', '/api', true, []];
-        yield 'wildcard slash' => ['/api/*', '/api/', true, []];
-        yield 'wildcard nested' => ['/api/*', '/api/a/b', true, []];
-        yield 'wildcard boundary' => ['/api/*', '/api2', false, []];
-        yield 'global root' => ['/*', '/', true, []];
-        yield 'case sensitive' => ['/about', '/About', false, []];
-        yield 'regex digits' => ['/orders/:id{[0-9]{2,4}}', '/orders/123', true, ['id' => '123']];
-        yield 'regex rejects' => ['/orders/:id{[0-9]+}', '/orders/abc', false, []];
+        yield 'optional absent' => ['/hello/:name?', '/hello', []];
+        yield 'optional present' => ['/hello/:name?', '/hello/Ada', ['name' => 'Ada']];
+        yield 'optional empty segment' => ['/hello/:name?', '/hello/', null];
+        yield 'root optional absent' => ['/:name?', '/', []];
+        yield 'root optional present' => ['/:name?', '/Ada', ['name' => 'Ada']];
+        yield 'wildcard base' => ['/api/*', '/api', []];
+        yield 'wildcard slash' => ['/api/*', '/api/', []];
+        yield 'wildcard nested' => ['/api/*', '/api/a/b', []];
+        yield 'wildcard boundary' => ['/api/*', '/api2', null];
+        yield 'global root' => ['/*', '/', []];
+        yield 'case sensitive' => ['/about', '/About', null];
+        yield 'regex digits' => ['/orders/:id{[0-9]{2,4}}', '/orders/123', ['id' => '123']];
+        yield 'regex rejects' => ['/orders/:id{[0-9]+}', '/orders/abc', null];
         yield 'regex noncapturing alternatives' => [
             '/items/:kind{(?:book|film)}',
             '/items/book',
-            true,
             ['kind' => 'book'],
         ];
-        yield 'encoded slash remains segment' => ['/files/:name', '/files/a%2Fb', true, ['name' => 'a/b']];
-        yield 'single decode' => ['/files/:name', '/files/a%252Fb', true, ['name' => 'a%2Fb']];
-        yield 'unicode decode' => ['/files/:name', '/files/%D1%82%D0%B5%D1%81%D1%82', true, ['name' => 'тест']];
-        yield 'duplicate parameter keeps first' => ['/:id/:id', '/first/second', true, ['id' => 'first']];
+        yield 'encoded slash remains segment' => ['/files/:name', '/files/a%2Fb', ['name' => 'a/b']];
+        yield 'single decode' => ['/files/:name', '/files/a%252Fb', ['name' => 'a%2Fb']];
+        yield 'unicode decode' => ['/files/:name', '/files/%D1%82%D0%B5%D1%81%D1%82', ['name' => 'тест']];
+        yield 'duplicate parameter keeps first' => ['/:id/:id', '/first/second', ['id' => 'first']];
     }
 
-    /** @param array<string, string> $params */
+    /** @param array<string, string>|null $params */
     #[DataProvider('paths')]
-    public function testSupportedPatterns(string $pattern, string $path, bool $expectedMatch, array $params): void
+    public function testSupportedPatterns(string $pattern, string $path, ?array $params): void
     {
         $router = new OrderedRouter();
         $router->add('GET', $pattern, static fn(): null => null);
         $matches = $router->match('GET', $path);
-        self::assertCount($expectedMatch ? 1 : 0, $matches);
-        if ($expectedMatch) {
+        self::assertCount($params === null ? 0 : 1, $matches);
+        if ($params !== null) {
             self::assertSame($params, $matches[0]->params);
         }
     }

@@ -67,9 +67,9 @@ final class Files
         foreach ($files as $file) {
             if ($file->isDir() && !$file->isLink()) {
                 rmdir($file->getPathname());
-            } else {
-                unlink($file->getPathname());
+                continue;
             }
+            unlink($file->getPathname());
         }
         rmdir($directory);
     }

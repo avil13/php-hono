@@ -40,27 +40,26 @@ final class Compose
                 if ($this->context->response() === null) {
                     $this->context->setResponse($this->context->notFound());
                 }
-            } else {
-                $request->setParams($match->params);
-                $called = false;
-                $next = function () use ($index, &$called): ResponseInterface {
-                    if ($called) {
-                        throw new LogicException('next() may only be called once.');
-                    }
-                    $called = true;
-                    return $this->run($index + 1);
-                };
-                $response = ($match->handler)($this->context, $next);
-                if ($response instanceof ResponseInterface) {
-                    if ($this->context->response() === null) {
-                        $this->context->setResponse($response);
-                    }
-                } elseif ($response !== null) {
-                    throw new LogicException('A handler must return a ResponseInterface or null.');
+                return $this->context->response() ?? throw new LogicException('Response was not finalized.');
+            }
+            $request->setParams($match->params);
+            $called = false;
+            $next = function () use ($index, &$called): ResponseInterface {
+                if ($called) {
+                    throw new LogicException('next() may only be called once.');
                 }
-                if ($this->context->response() === null) {
-                    throw new LogicException('Handler stopped without a response or next().');
-                }
+                $called = true;
+                return $this->run($index + 1);
+            };
+            $response = ($match->handler)($this->context, $next);
+            if ($response !== null && !$response instanceof ResponseInterface) {
+                throw new LogicException('A handler must return a ResponseInterface or null.');
+            }
+            if ($response !== null && $this->context->response() === null) {
+                $this->context->setResponse($response);
+            }
+            if ($this->context->response() === null) {
+                throw new LogicException('Handler stopped without a response or next().');
             }
         } catch (Throwable $error) {
             $handler = $match?->metadata['onError'] ?? $this->onError;

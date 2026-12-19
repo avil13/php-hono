@@ -203,7 +203,7 @@ final class Hono implements RequestHandlerInterface
             }
             $response = new Compose($context, [], $this->errorHandler)->handleError($error, $this->errorHandler);
         }
-        return $this->normalizeResponse($response, strtoupper($request->getMethod()) === 'HEAD');
+        return $this->normalizeResponse($response, $request->getMethod());
     }
 
     /**
@@ -219,21 +219,9 @@ final class Hono implements RequestHandlerInterface
             throw new InvalidArgumentException('Supported request options are method, headers and body.');
         }
         $psr = new Psr17Factory();
-        if (is_string($input)) {
-            $uri = preg_match('~^https?://~i', $input) === 1
-                ? $input
-                : 'http://localhost/' . ltrim($input, characters: '/');
-            $request = $psr->createServerRequest($options['method'] ?? 'GET', $uri);
-            $parts = parse_url($input);
-            if ($parts !== false) {
-                $target = ($parts['path'] ?? '/') . (array_key_exists('query', $parts) ? '?' . $parts['query'] : '');
-                $request = $request->withRequestTarget($target);
-            }
-        } else {
-            $request = $input;
-            if (array_key_exists('method', $options)) {
-                $request = $request->withMethod($options['method']);
-            }
+        $request = is_string($input) ? self::requestFromUri($psr, $input, $options['method'] ?? 'GET') : $input;
+        if ($input instanceof ServerRequestInterface && array_key_exists('method', $options)) {
+            $request = $input->withMethod($options['method']);
         }
         foreach ($options['headers'] ?? [] as $name => $value) {
             $request = $request->withHeader($name, $value);
@@ -301,10 +289,24 @@ final class Hono implements RequestHandlerInterface
         }
     }
 
-    private function normalizeResponse(ResponseInterface $response, bool $head): ResponseInterface
+    private static function requestFromUri(Psr17Factory $psr, string $input, string $method): ServerRequestInterface
+    {
+        $uri = preg_match('~^https?://~i', $input) === 1
+            ? $input
+            : 'http://localhost/' . ltrim($input, characters: '/');
+        $request = $psr->createServerRequest($method, $uri);
+        $parts = parse_url($input);
+        if ($parts !== false) {
+            $target = ($parts['path'] ?? '/') . (array_key_exists('query', $parts) ? '?' . $parts['query'] : '');
+            $request = $request->withRequestTarget($target);
+        }
+        return $request;
+    }
+
+    private function normalizeResponse(ResponseInterface $response, string $method): ResponseInterface
     {
         $status = $response->getStatusCode();
-        if ($head || $status < 200 || in_array($status, [204, 205, 304], strict: true)) {
+        if (strtoupper($method) === 'HEAD' || $status < 200 || in_array($status, [204, 205, 304], strict: true)) {
             $response = $response->withBody($this->factory->emptyBody());
             if ($status < 200 || $status === 204 || $status === 205) {
                 $response = $response->withoutHeader('Content-Length')->withoutHeader('Transfer-Encoding');

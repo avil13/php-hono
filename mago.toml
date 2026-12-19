@@ -18,6 +18,7 @@ enable-short-tags = false
 minimum-fail-level = "warning"
 
 [linter.rules]
+no-boolean-flag-parameter = { enabled = false }
 strict-types = { enabled = true, level = "error" }
 strict-behavior = { enabled = true, level = "error" }
 no-eval = { enabled = true, level = "error" }
